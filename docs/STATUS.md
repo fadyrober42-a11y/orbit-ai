@@ -16,7 +16,7 @@ covered by 62 passing tests. Expect to fix small integration issues on the first
 | Scheduling (once/interval/daily/weekly, tz, DST, allowed hours, missed-run policy) | ✅ | **monthly, yearly, cron, business-hours presets, date ranges: ⬜** |
 | Execution engine (reply stop, max attempts, retries/backoff, idempotency, sandbox) | ✅ | |
 | Approvals + autonomy levels + emergency stop | ✅ core / 🟡 API+UI | |
-| Gmail connector | 🔶 | real API code, tested with mocked HTTP only; **never run against Google**; OAuth connect flow ⬜ |
+| Gmail connector | 🔶 | Google sign-in and user-confirmed manual sending implemented. The live Google flow requires OAuth configuration and an account test. |
 | Outlook connector | 🔶 | same as Gmail (Microsoft Graph) |
 | Persistent scheduling + worker (BullMQ, retries, dead-letter queue) | 🟡 | |
 | Prisma schema (all 29 requested entities + SentMessageKey) | 🟡 | `prisma validate`/`migrate` not run; create migrations with `npm run db:migrate` |
@@ -43,7 +43,7 @@ covered by 62 passing tests. Expect to fix small integration issues on the first
 
 ## Needs external credentials or approval
 
-- Google Cloud OAuth client + consent screen. Gmail scopes are "restricted", so public launch needs Google verification and a security assessment.
+- Google Cloud OAuth client and consent screen. See the Gmail setup instructions in the README for manual sending.
 - Azure app registration (Microsoft Graph `Mail.Send`, `Mail.Read`).
 - Anthropic API key (or keep `AI_PROVIDER=mock`).
 - Managed Postgres and Redis for deployment.

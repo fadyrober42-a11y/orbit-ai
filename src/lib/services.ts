@@ -1,6 +1,7 @@
 import { AnthropicProvider } from "@/ai/anthropic";
 import { MockAIProvider } from "@/ai/mock";
 import type { AIProvider } from "@/ai/provider";
+import { GmailConnector } from "@/connectors/gmail";
 import { createRegistry, type ConnectorRegistry } from "@/connectors/registry";
 import { decryptSecret, encryptSecret } from "@/core/crypto";
 import { env } from "./env";
@@ -49,6 +50,10 @@ const tokenProvider = {
 export function getRegistry(): ConnectorRegistry {
   registry ??= createRegistry(env().CONNECTOR_MODE, tokenProvider);
   return registry;
+}
+
+export function getLiveGmailConnector() {
+  return new GmailConnector(tokenProvider);
 }
 
 export function getAI(timezone: string): AIProvider {

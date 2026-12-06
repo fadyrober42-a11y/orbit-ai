@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
+import { GmailAccount, type GmailSettings } from "./gmail-account";
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   working: { label: "Available", cls: "ok" },
@@ -9,7 +10,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 };
 
 export default function Integrations() {
-  const [data, setData] = useState<{ items: any[]; mode: string } | null>(null);
+  const [data, setData] = useState<{ items: any[]; mode: string; gmail: GmailSettings | null } | null>(null);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
   useEffect(() => { api("/api/integrations").then(setData).catch((e) => setError(e.message)); }, []);
@@ -20,8 +21,8 @@ export default function Integrations() {
   return (
     <>
       <h1>Integrations</h1>
-      <p className="sub">Only Gmail and Outlook have working connectors. Everything else is honestly marked as planned.</p>
-      {data.mode === "mock" && <div className="banner">Connector mode is <strong>mock</strong>: Gmail and Outlook are simulated. Set CONNECTOR_MODE=live and add OAuth credentials to use real accounts (see README).</div>}
+      <p className="sub">Connect a Gmail mailbox or view available integrations.</p>
+      {data.mode === "mock" && <div className="banner">Automation runs use simulated connectors.</div>}
       <input aria-label="Search integrations" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 16 }} />
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
         {shown.length === 0 && <div className="empty">No integrations match “{q}”.</div>}
@@ -33,6 +34,7 @@ export default function Integrations() {
             {i.scopes.length > 0 && <div className="note">Permissions: {i.scopes.join(", ")}</div>}
             {i.requires.length > 0 && i.status === "needs_configuration" && <div className="note">Requires: {i.requires.join("; ")}</div>}
             {i.status !== "planned" && <div className="note">Connection: {String(i.connection).toLowerCase().replace("_", " ")}</div>}
+            {i.id === "gmail" && data.gmail && <GmailAccount settings={data.gmail} />}
           </div>
         ))}
       </div>

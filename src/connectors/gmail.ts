@@ -48,7 +48,7 @@ export class GmailConnector implements MailConnector {
   }
 
   async sendEmail(accountId: string, input: SendEmailInput) {
-    const raw = buildRawMessage(input);
+    const raw = buildRawMessage(input, input.from);
     const data = await this.call(accountId, "/messages/send", {
       method: "POST",
       body: JSON.stringify({ raw, ...(input.threadId ? { threadId: input.threadId } : {}) }),

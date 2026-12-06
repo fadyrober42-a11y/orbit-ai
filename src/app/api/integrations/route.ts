@@ -1,5 +1,6 @@
 import { plannedConnectors } from "@/connectors/registry";
 import { db } from "@/lib/db";
+import { gmailSendScope, googleOAuthConfig } from "@/lib/google-oauth";
 import { env } from "@/lib/env";
 import { handle, json, requireSession } from "@/lib/http";
 import { getRegistry } from "@/lib/services";
@@ -19,5 +20,18 @@ export const GET = handle(async () => {
     connection: accounts.find((a: { provider: string }) => a.provider === c.id)?.status ?? "NOT_CONNECTED",
     lastSyncAt: accounts.find((a: { provider: string }) => a.provider === c.id)?.lastSyncAt ?? null,
   }));
-  return json({ items: [...built, ...plannedConnectors()], mode: e.CONNECTOR_MODE });
+  const member = await db.workspaceMember.findUnique({
+    where: { userId_workspaceId: { userId: s.userId, workspaceId: s.workspaceId } },
+    select: { role: true },
+  });
+  const canManage = member?.role === "OWNER" || member?.role === "ADMIN";
+  const gmail = canManage ? {
+    configured: !!googleOAuthConfig(),
+    accounts: accounts.flatMap((account) =>
+      account.provider === "gmail" && account.externalId && account.status === "CONNECTED" && account.scopes.includes(gmailSendScope)
+        ? [{ id: account.id, email: account.externalId }]
+        : [],
+    ),
+  } : null;
+  return json({ items: [...built, ...plannedConnectors()], mode: e.CONNECTOR_MODE, gmail });
 });

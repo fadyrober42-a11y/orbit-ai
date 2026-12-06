@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Queue, Worker, type Job } from "bullmq";
 import { Redis } from "ioredis";
 import { db } from "../lib/db";
@@ -11,7 +12,7 @@ import { idempotencyKey, nextRun } from "../core/schedule";
  * browser timers or process memory, so it survives restarts and runs with every browser closed.
  *
  *   tick (every 30s) -> finds ACTIVE automations whose nextRunAt <= now -> enqueues one "run" job
- *   per (automation, slot) with jobId = idempotency key (BullMQ drops duplicates) -> processor calls runSlot.
+ *   per (automation, slot) with a deterministic queue job ID -> processor calls runSlot.
  *   Failed jobs retry with exponential backoff; after the last attempt they move to the dead-letter queue.
  */
 
@@ -31,13 +32,16 @@ async function tick() {
   for (const a of due) {
     if (!a.nextRunAt) continue;
     const slot = a.nextRunAt;
-    await runs.add("run", { workspaceId: a.workspaceId, automationId: a.id, slot: slot.toISOString() } satisfies RunJob, { jobId: idempotencyKey(a.id, slot) });
-    // Advance nextRunAt immediately so the next tick does not re-enqueue this slot. This also
-    // implements missed-run catch-up policy: after downtime we run ONCE for the latest due slot,
-    // then continue from now, rather than replaying every missed slot at recipients.
     const def = parseAutomationDefinition(a.definition);
     const next = nextRun(def.trigger, now, slot, def.conditions.allowed_hours);
-    await db.automation.update({ where: { id: a.id }, data: { nextRunAt: next } });
+    // Queue IDs cannot contain the colons in the database's existing deduplication key.
+    const jobId = createHash("sha256").update(idempotencyKey(a.id, slot)).digest("hex");
+    await runs.add("run", { workspaceId: a.workspaceId, automationId: a.id, slot: slot.toISOString() } satisfies RunJob, { jobId: `run-${jobId}` });
+    // Leave the schedule alone if it changed while the job was being queued.
+    await db.automation.updateMany({
+      where: { id: a.id, status: "ACTIVE", nextRunAt: slot },
+      data: { nextRunAt: next },
+    });
   }
 }
 
