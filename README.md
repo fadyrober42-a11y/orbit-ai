@@ -53,15 +53,15 @@ npm run typecheck
 | `CONNECTOR_MODE` | `mock` (default) or `live` |
 | `AI_PROVIDER`, `ANTHROPIC_API_KEY`, `AI_MODEL` | `anthropic` for real language understanding |
 
-### Google OAuth (Gmail)
+### Connect a real Gmail account
 
-1. Google Cloud Console → new project → **APIs & Services → Library** → enable *Gmail API*.
-2. **OAuth consent screen** → External → add scopes `gmail.send` and `gmail.readonly` → add yourself as a test user.
-3. **Credentials → Create OAuth client ID** (Web). Redirect URI: `http://localhost:3000/api/oauth/google/callback`.
-4. Put the client id/secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
+1. Create or select a Google Cloud project and enable the Gmail API.
+2. Configure the OAuth consent screen. For a personal test with an External app in Testing, add your Gmail account as a test user.
+3. Create an OAuth client of type **Web application**. Add `https://YOUR-ORBIT-DOMAIN/api/oauth/google/callback` as an authorized redirect URI.
+4. In the host's environment variables, set `APP_URL` to `https://YOUR-ORBIT-DOMAIN` and add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `TOKEN_ENCRYPTION_KEY`. Generate the encryption key with `openssl rand -base64 32` or another cryptographically secure generator that produces 32 bytes encoded as base64.
+5. Redeploy, then open **Integrations → Connect Gmail**. Grant the requested sending permission. Return to Orbit and choose the connected mailbox when composing a message.
 
-Caveats: these are *restricted* scopes. Test mode works for up to 100 listed users; a public launch requires Google
-verification and a third-party security assessment. **The authorization-code callback route is not built yet** (see STATUS).
+The manual Gmail form sends after the user confirms the sender and recipient. It uses `gmail.send` and the Google account's email address. Keep `CONNECTOR_MODE=mock` for automation testing. Automated reply detection additionally needs read permission and a deployed scheduler.
 
 ### Microsoft OAuth (Outlook)
 
