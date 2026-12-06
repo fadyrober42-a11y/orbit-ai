@@ -1,11 +1,13 @@
 import { z } from "zod";
+import { IANAZone } from "luxon";
+import { draftCalendarCommand } from "@/ai/calendar-command";
 import { draftEmailCommand } from "@/ai/email-command";
 import { planAutomation } from "@/ai/planner";
 import { db } from "@/lib/db";
 import { body, handle, json, rateLimit, requireSession } from "@/lib/http";
 import { getAI } from "@/lib/services";
 
-const Input = z.object({ message: z.string().min(1).max(2000), conversationId: z.string().optional() });
+const Input = z.object({ message: z.string().min(1).max(2000), conversationId: z.string().optional(), timezone: z.string().max(100).optional() });
 
 /**
  * Turns a natural-language request into a DRAFT automation plus a preview. Nothing is activated
@@ -14,7 +16,7 @@ const Input = z.object({ message: z.string().min(1).max(2000), conversationId: z
 export const POST = handle(async (req) => {
   const s = await requireSession();
   rateLimit(`assistant:${s.userId}`, 20, 60_000);
-  const { message, conversationId } = await body(req, Input);
+  const { message, conversationId, timezone } = await body(req, Input);
 
   const convo = conversationId
     ? await db.aIConversation.findFirst({ where: { id: conversationId, workspaceId: s.workspaceId } })
@@ -31,6 +33,18 @@ export const POST = handle(async (req) => {
   }
 
   const ws = await db.workspace.findUniqueOrThrow({ where: { id: s.workspaceId } });
+  const zone = timezone && IANAZone.isValidZone(timezone) ? timezone : ws.timezone;
+  const calendar = draftCalendarCommand(message, zone);
+  if (calendar) {
+    const reply = calendar.kind === "draft"
+      ? "Review the date and time. I’ll add the event after you confirm."
+      : calendar.reply;
+    await db.aIConversationMessage.create({ data: { conversationId: convo.id, role: "assistant", content: reply } });
+    return calendar.kind === "draft"
+      ? json({ conversationId: convo.id, kind: "calendar_draft", calendar: calendar.draft, reply })
+      : json({ conversationId: convo.id, kind: "calendar_clarify", choices: calendar.choices, reply });
+  }
+
   const contacts = await db.contact.findMany({ where: { workspaceId: s.workspaceId, email: { not: null } }, select: { email: true }, take: 500 });
   const plan = await planAutomation(getAI(ws.timezone), {
     userRequest: message, timezone: ws.timezone, knownContactEmails: contacts.map((c: { email: string | null }) => c.email!).filter(Boolean),

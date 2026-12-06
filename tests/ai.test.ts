@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { draftCalendarCommand } from "@/ai/calendar-command";
 import { draftEmailCommand } from "@/ai/email-command";
 import { planAutomation } from "@/ai/planner";
 import { MockAIProvider } from "@/ai/mock";
@@ -60,5 +61,41 @@ describe("Assistant one-off email drafts", () => {
   it("keeps scheduled messages on the automation path and rejects invalid addresses", () => {
     expect(draftEmailCommand('Send to dad@example.com "hi dad" tomorrow')).toBeNull();
     expect(draftEmailCommand('Send an email to invalid-address "Hello"')).toBeNull();
+  });
+});
+
+describe("Assistant Calendar time", () => {
+  const now = new Date("2026-12-06T12:00:00Z");
+  const zone = "Africa/Cairo";
+  const parse = (request: string) => draftCalendarCommand(request, zone, now);
+
+  it("offers AM and PM for an ambiguous hour without guessing", () => {
+    const result = parse("Schedule German study tomorrow at 5 for 30 minutes");
+    expect(result).toMatchObject({
+      kind: "clarify",
+      choices: {
+        AM: "Schedule German study tomorrow at 5 AM for 30 minutes",
+        PM: "Schedule German study tomorrow at 5 PM for 30 minutes",
+      },
+    });
+  });
+
+  it("uses the local date and accepts explicit PM and 24-hour time", () => {
+    for (const time of ["5 PM", "17:00"]) {
+      expect(parse(`Schedule German study tomorrow at ${time} for 30 minutes`)).toMatchObject({
+        kind: "draft",
+        draft: { title: "German study", start: "2026-12-07T17:00:00.000+02:00", end: "2026-12-07T17:30:00.000+02:00", timezone: zone },
+      });
+    }
+  });
+
+  it("distinguishes noon from midnight and keeps the existing email automation path", () => {
+    expect(parse("Schedule Church tomorrow at 12 AM")).toMatchObject({
+      kind: "draft", draft: { start: "2026-12-07T00:00:00.000+02:00" },
+    });
+    expect(parse("Schedule Church tomorrow at 12 PM")).toMatchObject({
+      kind: "draft", draft: { start: "2026-12-07T12:00:00.000+02:00" },
+    });
+    expect(parse("Schedule an email to dad@example.com tomorrow at 5 PM")).toBeNull();
   });
 });

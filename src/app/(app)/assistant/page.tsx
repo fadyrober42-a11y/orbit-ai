@@ -2,29 +2,42 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/client";
+import type { CalendarDraft } from "@/ai/calendar-command";
+import { CalendarDraftCard } from "./calendar-draft";
 import { GmailAccount, type GmailDraft, type GmailSettings } from "../integrations/gmail-account";
 
-interface Turn { role: "user" | "assistant"; text: string; email?: GmailDraft; draft?: { automationId: string; preview: any; warnings: string[]; aiProvider: string } }
+type CalendarChoices = Record<"AM" | "PM", string>;
+
+interface Turn { role: "user" | "assistant"; text: string; email?: GmailDraft; calendar?: CalendarDraft; choices?: CalendarChoices; draft?: { automationId: string; preview: any; warnings: string[]; aiProvider: string } }
 
 export default function Assistant() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [conversationId, setConversationId] = useState<string>();
+  const [pendingTime, setPendingTime] = useState<CalendarChoices>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    const message = input.trim();
-    if (!message) return;
+    await sendText(input);
+  }
+
+  async function sendText(inputText: string, options = pendingTime) {
+    const text = inputText.trim();
+    if (!text || busy) return;
+    const answer = text.toUpperCase().replaceAll(".", "");
+    const message = options && (answer === "AM" || answer === "PM") ? options[answer] : text;
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     setInput(""); setError(""); setBusy(true);
-    setTurns((t) => [...t, { role: "user", text: message }]);
+    setTurns((t) => [...t, { role: "user", text }]);
     try {
-      const r = await api("/api/assistant", { method: "POST", body: { message, conversationId } });
+      const r = await api("/api/assistant", { method: "POST", body: { message, conversationId, timezone } });
       setConversationId(r.conversationId);
+      setPendingTime(r.choices);
       setTurns((t) => [...t, r.kind === "draft"
         ? { role: "assistant", text: `I drafted "${r.preview.name}". It is not active yet. Review it below.`, draft: { automationId: r.automationId, preview: r.preview, warnings: r.warnings, aiProvider: r.aiProvider } }
-        : { role: "assistant", text: r.reply, email: r.kind === "email_draft" ? r.email : undefined }]);
+        : { role: "assistant", text: r.reply, email: r.email, calendar: r.calendar, choices: r.choices }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally { setBusy(false); }
@@ -33,13 +46,19 @@ export default function Assistant() {
   return (
     <>
       <h1>AI Assistant</h1>
-      <p className="sub">Draft a Gmail message or describe an automation. Review each draft before sending or activating it.</p>
+      <p className="sub">Draft a Gmail message, schedule a Calendar event, or describe an automation. Review each draft before confirming.</p>
       <div className="list" style={{ marginBottom: 16 }}>
-        {turns.length === 0 && <div className="empty">Try ‘Send an email to friend@example.com “Hello”’ or ‘Follow up with prof@university.edu every three hours, up to 4 attempts.’</div>}
+        {turns.length === 0 && <div className="empty">Try ‘Send an email to friend@example.com “Hello”’ or ‘Schedule German study tomorrow at 5 PM.’</div>}
         {turns.map((t, i) => (
           <div key={i}>
             <div className="label">{t.role === "user" ? "You" : "Orbit"}</div>
             <div>{t.text}</div>
+            {t.choices && t.choices === pendingTime && (
+              <div className="row" style={{ marginTop: 8 }}>
+                {(["AM", "PM"] as const).map((period) => <button type="button" className="btn" disabled={busy} key={period} onClick={() => sendText(period, t.choices)}>{period}</button>)}
+              </div>
+            )}
+            {t.calendar && <CalendarDraftCard draft={t.calendar} />}
             {t.email && <EmailDraft draft={t.email} />}
             {t.draft && <DraftCard {...t.draft} />}
           </div>
