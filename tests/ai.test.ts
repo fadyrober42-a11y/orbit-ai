@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { draftEmailCommand } from "@/ai/email-command";
 import { planAutomation } from "@/ai/planner";
 import { MockAIProvider } from "@/ai/mock";
 import type { AIProvider } from "@/ai/provider";
@@ -45,5 +46,19 @@ describe("AI planner", () => {
   it("passes through the model's own refusal", async () => {
     const r = await planAutomation(new MockAIProvider(), { userRequest: "order me a pizza", timezone: "UTC" });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("Assistant one-off email drafts", () => {
+  it("handles plain and curly quotes and fixes a common typo in the command", () => {
+    expect(draftEmailCommand('sent to dad@example.com "hi dad"')).toEqual({
+      to: "dad@example.com", subject: "", message: "hi dad",
+    });
+    expect(draftEmailCommand("Send an email to dad@example.com saying “Hello”")?.message).toBe("Hello");
+  });
+
+  it("keeps scheduled messages on the automation path and rejects invalid addresses", () => {
+    expect(draftEmailCommand('Send to dad@example.com "hi dad" tomorrow')).toBeNull();
+    expect(draftEmailCommand('Send an email to invalid-address "Hello"')).toBeNull();
   });
 });

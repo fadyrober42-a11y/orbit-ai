@@ -63,6 +63,15 @@ npm run typecheck
 
 The manual Gmail form sends after the user confirms the sender and recipient. It uses `gmail.send` and the Google account's email address. Keep `CONNECTOR_MODE=mock` for automation testing. Automated reply detection additionally needs read permission and a deployed scheduler.
 
+### Connect Google Calendar
+
+1. In the same Google Cloud project used for Gmail, enable the Google Calendar API.
+2. In **Google Auth Platform → Data Access**, add `https://www.googleapis.com/auth/calendar.events.owned`.
+3. Open **Orbit → Integrations → Connect Google Calendar**. Approve access to events on calendars you own.
+4. Choose your account to view upcoming events or add an event to your primary calendar. Orbit asks for confirmation before creating an event.
+
+Calendar uses the same Google OAuth client and callback as Gmail. People can approve each integration separately.
+
 ### Microsoft OAuth (Outlook)
 
 1. Azure Portal → **App registrations → New registration** (accounts in any org directory and personal accounts).

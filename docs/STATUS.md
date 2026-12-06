@@ -12,7 +12,7 @@ covered by 62 passing tests. Expect to fix small integration issues on the first
 | Feature | Status | Notes |
 |---|---|---|
 | Automation schema + validation + preview | ✅ | strict Zod + business rules |
-| AI planner (NL → draft) | ✅ core / 🟡 route | Anthropic provider + mock provider; mock only understands follow-up and reminder phrasings |
+| AI planner (NL → draft) | ✅ core / 🟡 route | Anthropic provider and mock provider. Quoted one-off Gmail commands create a reviewable draft without an AI key. |
 | Scheduling (once/interval/daily/weekly, tz, DST, allowed hours, missed-run policy) | ✅ | **monthly, yearly, cron, business-hours presets, date ranges: ⬜** |
 | Execution engine (reply stop, max attempts, retries/backoff, idempotency, sandbox) | ✅ | |
 | Approvals + autonomy levels + emergency stop | ✅ core / 🟡 API+UI | |
@@ -32,7 +32,8 @@ covered by 62 passing tests. Expect to fix small integration issues on the first
 
 | Feature | Status |
 |---|---|
-| Google Calendar / Outlook Calendar / Telegram / Sheets / Drive | ⬜ listed as "planned" on the Integrations page |
+| Google Calendar | 🔶 | Connect an account, view upcoming primary-calendar events and create single events. Live testing requires the Google Calendar API and event permission. |
+| Outlook Calendar / Telegram / Sheets / Drive | ⬜ listed as "planned" on the Integrations page |
 | Contacts UI, follow-up center UI (data model + engine exist), templates UI (seed exists), analytics page | ⬜ |
 | Visual workflow builder (React Flow), branching, HTTP/webhook nodes | ⬜ |
 | Unified inbox, Slack, Teams, WhatsApp | ⬜ |

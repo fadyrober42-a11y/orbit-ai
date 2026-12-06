@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
+import { CalendarAccount } from "./calendar-account";
 import { GmailAccount, type GmailSettings } from "./gmail-account";
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -10,7 +11,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 };
 
 export default function Integrations() {
-  const [data, setData] = useState<{ items: any[]; mode: string; gmail: GmailSettings | null } | null>(null);
+  const [data, setData] = useState<{ items: any[]; mode: string; gmail: GmailSettings | null; calendar: GmailSettings | null } | null>(null);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
   useEffect(() => { api("/api/integrations").then(setData).catch((e) => setError(e.message)); }, []);
@@ -21,7 +22,7 @@ export default function Integrations() {
   return (
     <>
       <h1>Integrations</h1>
-      <p className="sub">Connect a Gmail mailbox or view available integrations.</p>
+      <p className="sub">Connect a Gmail mailbox or a Google Calendar account.</p>
       {data.mode === "mock" && <div className="banner">Automation runs use simulated connectors.</div>}
       <input aria-label="Search integrations" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 16 }} />
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
@@ -35,6 +36,7 @@ export default function Integrations() {
             {i.requires.length > 0 && i.status === "needs_configuration" && <div className="note">Requires: {i.requires.join("; ")}</div>}
             {i.status !== "planned" && <div className="note">Connection: {String(i.connection).toLowerCase().replace("_", " ")}</div>}
             {i.id === "gmail" && data.gmail && <GmailAccount settings={data.gmail} />}
+            {i.id === "google_calendar" && data.calendar && <CalendarAccount settings={data.calendar} />}
           </div>
         ))}
       </div>

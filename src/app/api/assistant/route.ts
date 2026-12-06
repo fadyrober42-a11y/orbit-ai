@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { draftEmailCommand } from "@/ai/email-command";
 import { planAutomation } from "@/ai/planner";
 import { db } from "@/lib/db";
 import { body, handle, json, rateLimit, requireSession } from "@/lib/http";
@@ -15,19 +16,25 @@ export const POST = handle(async (req) => {
   rateLimit(`assistant:${s.userId}`, 20, 60_000);
   const { message, conversationId } = await body(req, Input);
 
-  const ws = await db.workspace.findUniqueOrThrow({ where: { id: s.workspaceId } });
-  const contacts = await db.contact.findMany({ where: { workspaceId: s.workspaceId, email: { not: null } }, select: { email: true }, take: 500 });
-
   const convo = conversationId
     ? await db.aIConversation.findFirst({ where: { id: conversationId, workspaceId: s.workspaceId } })
     : await db.aIConversation.create({ data: { workspaceId: s.workspaceId, title: message.slice(0, 60) } });
   if (!convo) return json({ error: "Conversation not found" }, 404);
 
+  await db.aIConversationMessage.create({ data: { conversationId: convo.id, role: "user", content: message } });
+
+  const email = draftEmailCommand(message);
+  if (email) {
+    const reply = "I drafted the email. Add a subject and review it before sending.";
+    await db.aIConversationMessage.create({ data: { conversationId: convo.id, role: "assistant", content: reply } });
+    return json({ conversationId: convo.id, kind: "email_draft", email, reply });
+  }
+
+  const ws = await db.workspace.findUniqueOrThrow({ where: { id: s.workspaceId } });
+  const contacts = await db.contact.findMany({ where: { workspaceId: s.workspaceId, email: { not: null } }, select: { email: true }, take: 500 });
   const plan = await planAutomation(getAI(ws.timezone), {
     userRequest: message, timezone: ws.timezone, knownContactEmails: contacts.map((c: { email: string | null }) => c.email!).filter(Boolean),
   });
-
-  await db.aIConversationMessage.create({ data: { conversationId: convo.id, role: "user", content: message } });
 
   if (!plan.ok) {
     const reply = plan.error + (plan.issues?.length ? ` (${plan.issues.join("; ")})` : "");

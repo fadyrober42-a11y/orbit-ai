@@ -7,6 +7,10 @@ import { HttpError } from "./http";
 import type { Session } from "./session";
 
 export const gmailSendScope = "https://www.googleapis.com/auth/gmail.send";
+export const calendarEventScope = "https://www.googleapis.com/auth/calendar.events.owned";
+export type GoogleIntegration = "gmail" | "google_calendar";
+
+const scopesByIntegration = { gmail: gmailSendScope, google_calendar: calendarEventScope };
 export const googleStateCookie = "orbit_google_oauth";
 export const googleStateLifetime = 600;
 const callbackPath = "/api/oauth/google/callback";
@@ -44,11 +48,11 @@ export async function requireMailAdmin(session: Session) {
     select: { role: true },
   });
   if (membership?.role !== "OWNER" && membership?.role !== "ADMIN") {
-    throw new HttpError(403, "Only a workspace owner or admin can manage live Gmail.");
+    throw new HttpError(403, "Only a workspace owner or admin can manage connected accounts.");
   }
 }
 
-export function createGoogleAuthorization(config: NonNullable<ReturnType<typeof googleOAuthConfig>>, session: Session) {
+export function createGoogleAuthorization(config: NonNullable<ReturnType<typeof googleOAuthConfig>>, session: Session, integration: GoogleIntegration) {
   const state = randomBytes(32).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
@@ -56,7 +60,7 @@ export function createGoogleAuthorization(config: NonNullable<ReturnType<typeof 
     client_id: config.clientId,
     redirect_uri: config.callback.href,
     response_type: "code",
-    scope: ["openid", "email", gmailSendScope].join(" "),
+    scope: ["openid", "email", scopesByIntegration[integration]].join(" "),
     access_type: "offline",
     prompt: "consent",
     state,
@@ -64,7 +68,7 @@ export function createGoogleAuthorization(config: NonNullable<ReturnType<typeof 
     code_challenge_method: "S256",
   }).toString();
   const cookie = encryptSecret(JSON.stringify({
-    ...session, state, verifier, expiresAt: Date.now() + googleStateLifetime * 1000,
+    ...session, integration, state, verifier, expiresAt: Date.now() + googleStateLifetime * 1000,
   }));
   return { url, cookie };
 }
@@ -74,6 +78,7 @@ export async function storeGoogleAccount(
   workspaceId: string,
   code: string,
   verifier: string,
+  integration: GoogleIntegration,
 ) {
   const auth = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -90,7 +95,7 @@ export async function storeGoogleAccount(
   });
   if (!auth.ok) throw new Error("Google authorization could not be completed.");
   const token = Token.parse(await auth.json());
-  if (!token.scope.split(/\s+/).includes(gmailSendScope)) throw new Error("Gmail sending permission was declined.");
+  if (!token.scope.split(/\s+/).includes(scopesByIntegration[integration])) throw new Error("The requested Google permission was declined.");
   const response = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
     headers: { Authorization: `Bearer ${token.access_token}` },
     cache: "no-store",
@@ -107,9 +112,9 @@ export async function storeGoogleAccount(
   };
 
   await db.connectedAccount.upsert({
-    where: { workspaceId_provider_externalId: { workspaceId, provider: "gmail", externalId } },
+    where: { workspaceId_provider_externalId: { workspaceId, provider: integration, externalId } },
     create: {
-      workspaceId, provider: "gmail", externalId, status: "CONNECTED", scopes,
+      workspaceId, provider: integration, externalId, status: "CONNECTED", scopes,
       credential: { create: credential },
     },
     update: { status: "CONNECTED", scopes, credential: { upsert: { create: credential, update: credential } } },

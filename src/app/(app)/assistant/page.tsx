@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/client";
+import { GmailAccount, type GmailDraft, type GmailSettings } from "../integrations/gmail-account";
 
-interface Turn { role: "user" | "assistant"; text: string; draft?: { automationId: string; preview: any; warnings: string[]; aiProvider: string } }
+interface Turn { role: "user" | "assistant"; text: string; email?: GmailDraft; draft?: { automationId: string; preview: any; warnings: string[]; aiProvider: string } }
 
 export default function Assistant() {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -23,7 +24,7 @@ export default function Assistant() {
       setConversationId(r.conversationId);
       setTurns((t) => [...t, r.kind === "draft"
         ? { role: "assistant", text: `I drafted "${r.preview.name}". It is not active yet. Review it below.`, draft: { automationId: r.automationId, preview: r.preview, warnings: r.warnings, aiProvider: r.aiProvider } }
-        : { role: "assistant", text: r.reply }]);
+        : { role: "assistant", text: r.reply, email: r.kind === "email_draft" ? r.email : undefined }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally { setBusy(false); }
@@ -32,13 +33,14 @@ export default function Assistant() {
   return (
     <>
       <h1>AI Assistant</h1>
-      <p className="sub">Describe what you want automated. I will draft it for your review. Nothing runs until you activate it.</p>
+      <p className="sub">Draft a Gmail message or describe an automation. Review each draft before sending or activating it.</p>
       <div className="list" style={{ marginBottom: 16 }}>
-        {turns.length === 0 && <div className="empty">Try: “Follow up with prof@university.edu every three hours, up to 4 attempts.”</div>}
+        {turns.length === 0 && <div className="empty">Try ‘Send an email to friend@example.com “Hello”’ or ‘Follow up with prof@university.edu every three hours, up to 4 attempts.’</div>}
         {turns.map((t, i) => (
           <div key={i}>
             <div className="label">{t.role === "user" ? "You" : "Orbit"}</div>
             <div>{t.text}</div>
+            {t.email && <EmailDraft draft={t.email} />}
             {t.draft && <DraftCard {...t.draft} />}
           </div>
         ))}
@@ -49,6 +51,31 @@ export default function Assistant() {
         <button className="btn primary" disabled={busy || !input.trim()} type="submit">{busy ? "Thinking…" : "Send"}</button>
       </form>
     </>
+  );
+}
+
+function EmailDraft({ draft }: { draft: GmailDraft }) {
+  const [settings, setSettings] = useState<GmailSettings | null>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api<{ gmail: GmailSettings | null }>("/api/integrations")
+      .then((data) => setSettings(data.gmail))
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load Gmail accounts."));
+  }, []);
+
+  return (
+    <div className="card" style={{ marginTop: 10 }}>
+      <h2>Gmail draft</h2>
+      {settings?.configured && settings.accounts.length ? <GmailAccount settings={settings} draft={draft} /> : (
+        <>
+          <p>To {draft.to}</p>
+          <p style={{ whiteSpace: "pre-wrap" }}>{draft.message}</p>
+          {error ? <p role="alert">{error}</p> : settings !== undefined
+            ? <Link className="btn" href="/integrations">Connect Gmail in Integrations</Link>
+            : <p role="status">Loading Gmail accounts…</p>}
+        </>
+      )}
+    </div>
   );
 }
 

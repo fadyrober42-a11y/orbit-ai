@@ -1,6 +1,6 @@
 import { plannedConnectors } from "@/connectors/registry";
 import { db } from "@/lib/db";
-import { gmailSendScope, googleOAuthConfig } from "@/lib/google-oauth";
+import { calendarEventScope, gmailSendScope, googleOAuthConfig } from "@/lib/google-oauth";
 import { env } from "@/lib/env";
 import { handle, json, requireSession } from "@/lib/http";
 import { getRegistry } from "@/lib/services";
@@ -25,13 +25,25 @@ export const GET = handle(async () => {
     select: { role: true },
   });
   const canManage = member?.role === "OWNER" || member?.role === "ADMIN";
-  const gmail = canManage ? {
-    configured: !!googleOAuthConfig(),
+  const googleConfigured = !!googleOAuthConfig();
+  const settings = (provider: string, scope: string) => canManage ? {
+    configured: googleConfigured,
     accounts: accounts.flatMap((account) =>
-      account.provider === "gmail" && account.externalId && account.status === "CONNECTED" && account.scopes.includes(gmailSendScope)
+      account.provider === provider && account.externalId && account.status === "CONNECTED" && account.scopes.includes(scope)
         ? [{ id: account.id, email: account.externalId }]
         : [],
     ),
   } : null;
-  return json({ items: [...built, ...plannedConnectors()], mode: e.CONNECTOR_MODE, gmail });
+
+  const gmail = settings("gmail", gmailSendScope);
+  const calendar = settings("google_calendar", calendarEventScope);
+  const calendarConnected = accounts.some((account) => account.provider === "google_calendar" && account.status === "CONNECTED");
+  const items = [...built, {
+    id: "google_calendar", name: "Google Calendar", category: "Calendar",
+    status: calendarConnected ? "working" : "needs_configuration",
+    connection: calendarConnected ? "CONNECTED" : "NOT_CONNECTED",
+    actions: ["View upcoming events", "Create an event"],
+    scopes: [], requires: [],
+  }, ...plannedConnectors().filter(({ id }) => id !== "google_calendar")];
+  return json({ items, mode: e.CONNECTOR_MODE, gmail, calendar });
 });

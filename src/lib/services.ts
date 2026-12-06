@@ -10,7 +10,7 @@ import { db } from "./db";
 let registry: ConnectorRegistry | undefined;
 
 /** Refreshes expired access tokens using the stored (encrypted) refresh token. */
-const tokenProvider = {
+export const tokenProvider = {
   async getAccessToken(accountId: string): Promise<string> {
     const cred = await db.oAuthCredential.findUnique({ where: { accountId }, include: { account: true } });
     if (!cred) throw new Error("This account is not connected. Reconnect it on the Integrations page.");
@@ -19,7 +19,7 @@ const tokenProvider = {
     if (!cred.refreshTokenEnc) throw new Error("Access token expired and no refresh token is stored. Reconnect the account.");
 
     const e = env();
-    const isGoogle = cred.account.provider === "gmail";
+    const isGoogle = cred.account.provider === "gmail" || cred.account.provider === "google_calendar";
     const res = await fetch(isGoogle ? "https://oauth2.googleapis.com/token" : "https://login.microsoftonline.com/common/oauth2/v2.0/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },

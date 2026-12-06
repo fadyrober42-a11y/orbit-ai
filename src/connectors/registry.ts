@@ -7,7 +7,6 @@ export type ConnectorMode = "mock" | "live";
 
 /** Catalogue shown on the Integrations page. Only connectors with real code are "needs_configuration"; the rest are honestly "planned". */
 const PLANNED: Array<Pick<ConnectorInfo, "id" | "name" | "category">> = [
-  { id: "google_calendar", name: "Google Calendar", category: "Calendar" },
   { id: "outlook_calendar", name: "Outlook Calendar", category: "Calendar" },
   { id: "telegram", name: "Telegram Bot API", category: "Communication" },
   { id: "slack", name: "Slack", category: "Communication" },
