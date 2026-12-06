@@ -22,6 +22,17 @@ describe("Gmail connector (mocked HTTP)", () => {
     const r401 = new GmailConnector(tokens, json(401, {}) as any);
     await expect(r401.sendEmail("a", { to: ["x@y.com"], subject: "s", body: "b" })).rejects.toMatchObject({ retryable: false });
   });
+  it("identifies a disabled Gmail API without exposing Google's response text", async () => {
+    const response = {
+      error: { message: "internal project ID", details: [{ reason: "SERVICE_DISABLED" }] },
+    };
+    const c = new GmailConnector(tokens, json(403, response) as any);
+    await expect(c.sendEmail("a", { to: ["x@y.com"], subject: "s", body: "b" })).rejects.toMatchObject({
+      message: "The Gmail API is disabled for Orbit’s Google Cloud project. Enable the Gmail API in that project.",
+      providerStatus: "403",
+      retryable: false,
+    });
+  });
   it("detects a reply from someone else after the cutoff, ignoring our own messages", async () => {
     const msgs = { messages: [
       { id: "1", internalDate: "1000", labelIds: ["SENT"], payload: { headers: [{ name: "From", value: "me@x.com" }] } },

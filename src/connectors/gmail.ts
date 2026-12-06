@@ -1,6 +1,39 @@
+import { z } from "zod";
 import { ConnectorError, type ConnectorInfo, type MailConnector, type ReplyCheckInput, type SendEmailInput, type TokenProvider } from "./types";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
+const Reason = z.object({ reason: z.string().optional() });
+const ErrorResponse = z.object({
+  error: z.object({
+    errors: z.array(Reason).optional(),
+    details: z.array(Reason).optional(),
+  }),
+});
+
+export class GmailRequestError extends ConnectorError {}
+
+async function gmailRequestError(response: Response): Promise<GmailRequestError> {
+  const parsed = ErrorResponse.safeParse(await response.json().catch(() => null));
+  const error = parsed.success ? parsed.data.error : undefined;
+  const reasons = [...(error?.errors ?? []), ...(error?.details ?? [])].map(({ reason }) => reason);
+  const hasReason = (...names: string[]) => names.some((name) => reasons.includes(name));
+  const { status } = response;
+  const rateLimited = status === 429 || hasReason("rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded");
+  let message = `Gmail rejected the request (HTTP ${status}).`;
+
+  if (hasReason("SERVICE_DISABLED", "accessNotConfigured")) {
+    message = "The Gmail API is disabled for Orbit’s Google Cloud project. Enable the Gmail API in that project.";
+  } else if (status === 401 || hasReason("ACCESS_TOKEN_SCOPE_INSUFFICIENT", "insufficientPermissions")) {
+    message = "Gmail rejected Orbit’s access. Reconnect Gmail and grant permission to send email.";
+  } else if (hasReason("domainPolicy")) {
+    message = "This Google Workspace account’s administrator has blocked Gmail access for Orbit.";
+  } else if (rateLimited) {
+    message = "Gmail’s sending limit was reached. Wait before trying again.";
+  } else if (status >= 500) {
+    message = `Gmail could not confirm the request (HTTP ${status}). Check your Sent folder before trying again.`;
+  }
+  return new GmailRequestError(message, String(status), rateLimited || status >= 500);
+}
 
 export const gmailInfo: ConnectorInfo = {
   id: "gmail",
@@ -40,10 +73,7 @@ export class GmailConnector implements MailConnector {
       ...init,
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(init?.headers ?? {}) },
     });
-    if (!res.ok) {
-      const retryable = res.status === 429 || res.status >= 500;
-      throw new ConnectorError(`Gmail API ${res.status}`, String(res.status), retryable);
-    }
+    if (!res.ok) throw await gmailRequestError(res);
     return res.json() as Promise<any>;
   }
 

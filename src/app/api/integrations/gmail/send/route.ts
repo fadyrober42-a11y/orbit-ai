@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GmailRequestError } from "@/connectors/gmail";
 import { db } from "@/lib/db";
 import { gmailSendScope, googleOAuthConfig, requireMailAdmin } from "@/lib/google-oauth";
 import { body, handle, HttpError, json, rateLimit, requireSession } from "@/lib/http";
@@ -28,8 +29,11 @@ export const POST = handle(async (request) => {
 
   try {
     await getLiveGmailConnector().sendEmail(account.id, { from: account.externalId, to: [to], subject, body: message });
-  } catch {
-    throw new HttpError(502, "Gmail did not confirm delivery. Check Gmail’s Sent folder before trying again.");
+  } catch (error) {
+    const message = error instanceof GmailRequestError
+      ? error.message
+      : "Gmail did not confirm the send. Check your Sent folder before trying again.";
+    throw new HttpError(502, message);
   }
   return json({ sent: true });
 });
