@@ -1,0 +1,486 @@
+// Orbit AI — relational schema. Every tenant-owned table carries workspaceId and is
+// always queried through workspace-scoped helpers (see src/lib/scope.ts).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+enum Autonomy {
+  MANUAL
+  ASSISTED
+  AUTONOMOUS
+}
+enum AutomationStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  RUNNING
+  AWAITING_APPROVAL
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+enum RunStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  AWAITING_APPROVAL
+  CANCELLED
+  SKIPPED
+}
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+enum ConnectionStatus {
+  CONNECTED
+  NEEDS_CONFIG
+  EXPIRED
+  REVOKED
+  ERROR
+}
+enum CampaignStatus {
+  ACTIVE
+  REPLIED
+  EXHAUSTED
+  EXPIRED
+  CANCELLED
+}
+enum ReminderStatus {
+  PENDING
+  DELIVERED
+  SNOOZED
+  DONE
+  CANCELLED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String?
+  createdAt    DateTime @default(now())
+  deletedAt    DateTime?
+  memberships  WorkspaceMember[]
+  preferences  UserPreferences?
+}
+
+model Workspace {
+  id           String   @id @default(cuid())
+  name         String
+  timezone     String   @default("UTC")
+  autonomy     Autonomy @default(MANUAL)
+  sandboxMode  Boolean  @default(true)
+  emergencyStop Boolean @default(false)
+  retentionDays Int     @default(90)
+  createdAt    DateTime @default(now())
+  members      WorkspaceMember[]
+  accounts     ConnectedAccount[]
+  automations  Automation[]
+  reminders    Reminder[]
+  contacts     Contact[]
+  groups       ContactGroup[]
+  campaigns    FollowUpCampaign[]
+  events       CalendarEvent[]
+  notifications Notification[]
+  approvals    ApprovalRequest[]
+  conversations AIConversation[]
+  auditLogs    AuditLog[]
+  runs         AutomationRun[]
+  logs         ExecutionLog[]
+  jobs         ScheduledJob[]
+  messages     Message[]
+  threads      EmailThread[]
+  webhookEvents WebhookEvent[]
+}
+
+model WorkspaceMember {
+  id          String   @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        Role     @default(MEMBER)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+model UserPreferences {
+  userId        String @id
+  locale        String @default("en")
+  workStart     String @default("09:00")
+  workEnd       String @default("22:00")
+  channels      String[]
+  persona       String?
+  onboardedAt   DateTime?
+  memoryEnabled Boolean @default(false)
+  user          User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ConnectedAccount {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  provider     String   // "gmail" | "outlook" | ...
+  externalId   String?  // e.g. mailbox address
+  status       ConnectionStatus @default(NEEDS_CONFIG)
+  scopes       String[]
+  lastSyncAt   DateTime?
+  createdAt    DateTime @default(now())
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  credential   OAuthCredential?
+  @@unique([workspaceId, provider, externalId])
+  @@index([workspaceId])
+}
+
+// Tokens are AES-256-GCM encrypted (src/core/crypto.ts). Workflow definitions only ever
+// reference a ConnectedAccount id, never a token.
+model OAuthCredential {
+  id               String   @id @default(cuid())
+  accountId        String   @unique
+  accessTokenEnc   String
+  refreshTokenEnc  String?
+  expiresAt        DateTime?
+  account          ConnectedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+model Automation {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  name         String
+  description  String?
+  status       AutomationStatus @default(DRAFT)
+  category     String?
+  folder       String?
+  definition   Json     // validated AutomationDefinition (src/core/automation-schema.ts)
+  version      Int      @default(1)
+  executionCount Int    @default(0)
+  nextRunAt    DateTime?
+  expiresAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  versions     AutomationVersion[]
+  triggers     AutomationTrigger[]
+  actions      AutomationAction[]
+  conditions   AutomationCondition[]
+  runs         AutomationRun[]
+  campaigns    FollowUpCampaign[]
+  jobs         ScheduledJob[]
+  @@index([workspaceId, status])
+  @@index([nextRunAt])
+}
+
+model AutomationVersion {
+  id           String @id @default(cuid())
+  automationId String
+  version      Int
+  definition   Json
+  createdAt    DateTime @default(now())
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  @@unique([automationId, version])
+}
+
+model AutomationTrigger {
+  id           String @id @default(cuid())
+  automationId String
+  type         String
+  config       Json
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  @@index([automationId])
+}
+
+model AutomationAction {
+  id           String @id @default(cuid())
+  automationId String
+  position     Int
+  type         String
+  connector    String?
+  config       Json
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  @@index([automationId])
+}
+
+model AutomationCondition {
+  id           String @id @default(cuid())
+  automationId String
+  kind         String
+  config       Json
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  @@index([automationId])
+}
+
+model AutomationRun {
+  id             String @id @default(cuid())
+  workspaceId    String
+  automationId   String
+  status         RunStatus @default(QUEUED)
+  // Unique per (automation, scheduled slot): prevents duplicate execution of the same tick.
+  idempotencyKey String
+  sandbox        Boolean @default(false)
+  attempt        Int @default(1)
+  scheduledFor   DateTime
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  error          String?
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  automation     Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  logs           ExecutionLog[]
+  approvals      ApprovalRequest[]
+  @@unique([automationId, idempotencyKey])
+  @@index([workspaceId, startedAt])
+}
+
+model ExecutionLog {
+  id             String @id @default(cuid())
+  workspaceId    String
+  runId          String
+  step           String
+  connector      String?
+  ok             Boolean
+  providerStatus String?   // provider-confirmed status/id, never fabricated
+  message        String?   // redacted, no tokens or message bodies
+  durationMs     Int?
+  retryCount     Int @default(0)
+  createdAt      DateTime @default(now())
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  run            AutomationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, createdAt])
+  @@index([runId])
+}
+
+model ScheduledJob {
+  id           String @id @default(cuid())
+  workspaceId  String
+  automationId String
+  runAt        DateTime
+  state        String @default("pending") // pending | enqueued | done | cancelled | dead
+  queueJobId   String?
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  @@unique([automationId, runAt])
+  @@index([state, runAt])
+}
+
+model Reminder {
+  id          String @id @default(cuid())
+  workspaceId String
+  title       String
+  notes       String?
+  dueAt       DateTime
+  repeat      String?
+  priority    Int @default(2)
+  channel     String @default("in_app")
+  snoozeMins  Int @default(10)
+  status      ReminderStatus @default(PENDING)
+  contactId   String?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, status, dueAt])
+}
+
+model Contact {
+  id          String @id @default(cuid())
+  workspaceId String
+  name        String
+  email       String?
+  phone       String?
+  organization String?
+  role        String?
+  tags        String[]
+  preferredChannel String?
+  consentToContact Boolean @default(true)
+  optedOutAt  DateTime?
+  groupId     String?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  group       ContactGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  @@unique([workspaceId, email])
+  @@index([workspaceId])
+}
+
+model ContactGroup {
+  id          String @id @default(cuid())
+  workspaceId String
+  name        String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contacts    Contact[]
+  @@index([workspaceId])
+}
+
+model Message {
+  id          String @id @default(cuid())
+  workspaceId String
+  platform    String
+  externalId  String
+  threadId    String?
+  direction   String // inbound | outbound
+  fromAddr    String?
+  toAddr      String?
+  subject     String?
+  snippet     String?
+  receivedAt  DateTime
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  thread      EmailThread? @relation(fields: [threadId], references: [id], onDelete: SetNull)
+  @@unique([workspaceId, platform, externalId])
+  @@index([workspaceId, receivedAt])
+}
+
+model EmailThread {
+  id             String @id @default(cuid())
+  workspaceId    String
+  platform       String
+  providerThreadId String   // Gmail threadId / Outlook conversationId
+  rfcMessageId   String?    // RFC 5322 Message-ID of first message
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  messages       Message[]
+  campaigns      FollowUpCampaign[]
+  @@unique([workspaceId, platform, providerThreadId])
+}
+
+model FollowUpCampaign {
+  id           String @id @default(cuid())
+  workspaceId  String
+  automationId String
+  threadId     String?
+  recipient    String
+  providerThreadId String?   // Gmail threadId / Outlook conversationId used for reply matching
+  rfcMessageId String?       // RFC 5322 Message-ID of the original, for In-Reply-To/References
+  status       CampaignStatus @default(ACTIVE)
+  maxAttempts  Int @default(4)
+  attempts     Int @default(0)
+  expiresAt    DateTime?
+  lastSentAt   DateTime?
+  repliedAt    DateTime?
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  thread       EmailThread? @relation(fields: [threadId], references: [id], onDelete: SetNull)
+  attemptsLog  FollowUpAttempt[]
+  @@index([workspaceId, status])
+}
+
+model FollowUpAttempt {
+  id          String @id @default(cuid())
+  campaignId  String
+  number      Int
+  sentAt      DateTime?
+  providerMessageId String?
+  bodyPreview String?
+  campaign    FollowUpCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  @@unique([campaignId, number])
+}
+
+model CalendarEvent {
+  id          String @id @default(cuid())
+  workspaceId String
+  title       String
+  startsAt    DateTime
+  endsAt      DateTime
+  timezone    String
+  category    String?
+  rrule       String?
+  source      String @default("orbit")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, startsAt])
+}
+
+model Notification {
+  id          String @id @default(cuid())
+  workspaceId String
+  title       String
+  body        String?
+  readAt      DateTime?
+  createdAt   DateTime @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, readAt])
+}
+
+model ApprovalRequest {
+  id          String @id @default(cuid())
+  workspaceId String
+  runId       String
+  stepIndex   Int
+  summary     String
+  payload     Json     // exactly what will be sent if approved
+  status      ApprovalStatus @default(PENDING)
+  decidedAt   DateTime?
+  createdAt   DateTime @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  run         AutomationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, status])
+}
+
+model AIConversation {
+  id          String @id @default(cuid())
+  workspaceId String
+  title       String?
+  createdAt   DateTime @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  messages    AIConversationMessage[]
+  @@index([workspaceId])
+}
+
+model AIConversationMessage {
+  id             String @id @default(cuid())
+  conversationId String
+  role           String
+  content        String
+  inputTokens    Int?
+  outputTokens   Int?
+  createdAt      DateTime @default(now())
+  conversation   AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  @@index([conversationId])
+}
+
+model AutomationTemplate {
+  id          String @id @default(cuid())
+  slug        String @unique
+  name        String
+  category    String
+  description String
+  definition  Json
+}
+
+model WebhookEvent {
+  id          String @id @default(cuid())
+  workspaceId String
+  source      String
+  deliveryId  String
+  verified    Boolean
+  payload     Json
+  receivedAt  DateTime @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@unique([source, deliveryId])
+}
+
+model AuditLog {
+  id          String @id @default(cuid())
+  workspaceId String
+  actorId     String?
+  action      String
+  target      String?
+  meta        Json?
+  createdAt   DateTime @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, createdAt])
+}
+
+// One row per provider-confirmed send; the primary key is the idempotency key so a replayed job can never send twice.
+model SentMessageKey {
+  key               String   @id
+  workspaceId       String
+  providerMessageId String
+  createdAt         DateTime @default(now())
+  @@index([workspaceId])
+}
