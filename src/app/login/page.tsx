@@ -1,38 +1,68 @@
 "use client";
-import { useState } from "react";
+
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
+import { AuthFrame } from "../auth-frame";
 
 export default function LoginPage() {
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [register, setRegister] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true); setError("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const { name, email, password } = Object.fromEntries(new FormData(event.currentTarget));
+    if (register && new TextEncoder().encode(String(password)).length > 72) {
+      setError("Choose a password of 72 bytes or fewer. Some characters use more than one byte.");
+      return;
+    }
+    setBusy(true);
+    setError("");
     try {
-      await api(`/api/auth/${mode}`, { method: "POST", body: mode === "register" ? { ...form, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } : { email: form.email, password: form.password } });
-      window.location.href = "/";
+      const credentials = { email: String(email).trim(), password };
+      await api(register ? "/api/auth/register" : "/api/auth/login", {
+        method: "POST",
+        body: register ? { ...credentials, name: String(name).trim(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } : credentials,
+      });
+      window.location.assign("/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    } finally { setBusy(false); }
+      setError(err instanceof Error ? err.message : "Could not sign in.");
+      setBusy(false);
+    }
   }
 
   return (
-    <main className="auth">
-      <div className="brand" style={{ fontSize: 26, padding: "0 0 16px" }}>Orbit AI</div>
-      <form className="card" onSubmit={submit}>
-        <h2>{mode === "login" ? "Sign in" : "Create your account"}</h2>
-        {mode === "register" && (<label>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>)}
-        <label>Email<input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
-        <label>Password<input type="password" required minLength={mode === "register" ? 10 : 1} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
-        {error && <div className="error" role="alert">{error}</div>}
-        <button className="btn primary" disabled={busy} type="submit">{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}</button>
-        <button type="button" className="btn" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }}>
-          {mode === "login" ? "Need an account? Register" : "Have an account? Sign in"}
-        </button>
+    <AuthFrame>
+      <h1 id="auth-heading">{register ? "Create your account" : "Welcome back"}</h1>
+      <p className="auth-summary">{register ? "Start with the free Orbit beta." : "Sign in to your Orbit workspace."}</p>
+      <form className="orbit-form" method="post" onSubmit={submit}>
+        {register && <label>Name<input name="name" autoComplete="name" maxLength={100} required /></label>}
+        <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+        <div>
+          <div className="row between">
+            <label htmlFor="orbit-password">Password</label>
+            {!register && <Link href="/forgot-password">Forgot password?</Link>}
+          </div>
+          <div className="orbit-password">
+            <input id="orbit-password" name="password" type={visible ? "text" : "password"} autoComplete={register ? "new-password" : "current-password"} required minLength={register ? 10 : undefined} />
+            <button type="button" onClick={() => setVisible((value) => !value)} aria-controls="orbit-password">{visible ? "Hide" : "Show"}</button>
+          </div>
+          {register && <p className="note">Use at least 10 characters.</p>}
+        </div>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn primary orbit-submit" disabled={!ready || busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
       </form>
-    </main>
+      <p className="auth-switch">
+        {register ? "Already have an account?" : "New to Orbit?"}{" "}
+        <button type="button" disabled={!ready || busy} onClick={() => { setRegister(!register); setVisible(false); setError(""); }}>
+          {register ? "Sign in" : "Create an account"}
+        </button>
+      </p>
+    </AuthFrame>
   );
 }

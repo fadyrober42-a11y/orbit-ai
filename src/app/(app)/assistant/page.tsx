@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/client";
 import type { CalendarDraft } from "@/ai/calendar-command";
 import { CalendarDraftCard } from "./calendar-draft";
-import { GmailAccount, type GmailDraft, type GmailSettings } from "../integrations/gmail-account";
+import type { GmailDraft } from "../integrations/gmail-account";
+import { EmailDraft } from "../integrations/email-draft";
 
 type CalendarChoices = Record<"AM" | "PM", string>;
 
@@ -70,31 +71,6 @@ export default function Assistant() {
         <button className="btn primary" disabled={busy || !input.trim()} type="submit">{busy ? "Thinking…" : "Send"}</button>
       </form>
     </>
-  );
-}
-
-function EmailDraft({ draft }: { draft: GmailDraft }) {
-  const [settings, setSettings] = useState<GmailSettings | null>();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api<{ gmail: GmailSettings | null }>("/api/integrations")
-      .then((data) => setSettings(data.gmail))
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load Gmail accounts."));
-  }, []);
-
-  return (
-    <div className="card" style={{ marginTop: 10 }}>
-      <h2>Gmail draft</h2>
-      {settings?.configured && settings.accounts.length ? <GmailAccount settings={settings} draft={draft} /> : (
-        <>
-          <p>To {draft.to}</p>
-          <p style={{ whiteSpace: "pre-wrap" }}>{draft.message}</p>
-          {error ? <p role="alert">{error}</p> : settings !== undefined
-            ? <Link className="btn" href="/integrations">Connect Gmail in Integrations</Link>
-            : <p role="status">Loading Gmail accounts…</p>}
-        </>
-      )}
-    </div>
   );
 }
 
