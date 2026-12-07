@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { body, handle, HttpError, json, rateLimit } from "@/lib/http";
+import { passwordSchema } from "@/lib/password-policy";
 import { createSession, hashPassword } from "@/lib/session";
 
 const Input = z.object({
   email: z.string().email().max(254),
-  password: z.string().min(10, "Use at least 10 characters").max(200),
+  password: passwordSchema,
   name: z.string().min(1).max(100),
   timezone: z.string().default("UTC"),
 });
@@ -24,6 +25,6 @@ export const POST = handle(async (req) => {
     },
     include: { memberships: true },
   });
-  await createSession({ userId: user.id, workspaceId: user.memberships[0]!.workspaceId });
+  await createSession({ userId: user.id, workspaceId: user.memberships[0]!.workspaceId }, user.passwordHash);
   return json({ ok: true }, 201);
 });

@@ -13,6 +13,6 @@ export const POST = handle(async (req) => {
   if (!user?.passwordHash || user.deletedAt || !(await verifyPassword(password, user.passwordHash)) || !user.memberships[0]) {
     throw new HttpError(401, "Incorrect email or password");
   }
-  await createSession({ userId: user.id, workspaceId: user.memberships[0].workspaceId });
+  await createSession({ userId: user.id, workspaceId: user.memberships[0].workspaceId }, user.passwordHash);
   return json({ ok: true });
 });

@@ -9,6 +9,8 @@ const Env = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_MODEL: z.string().default("claude-sonnet-5-5"),
   APP_URL: z.string().default("http://localhost:3000"),
+  RESEND_API_KEY: z.string().optional(),
+  RECOVERY_FROM_EMAIL: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   MICROSOFT_CLIENT_ID: z.string().optional(),

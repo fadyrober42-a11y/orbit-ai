@@ -108,3 +108,14 @@ src/app/       Next.js pages and API routes
 tests/         vitest suites (62 tests)
 docs/          ARCHITECTURE (with ER diagram), SECURITY, API, CONNECTORS, STATUS
 ```
+
+### Public beta and account recovery
+
+The public homepage is at `/`, the workspace starts at `/dashboard`, and the planned
+Orbit Pro subscription is listed at `/pricing`. The pricing page does not accept payments.
+
+To enable password reset email, verify an Orbit sender domain in Resend, set
+`RESEND_API_KEY` and `RECOVERY_FROM_EMAIL`, and set `APP_URL` to the public HTTPS URL for the
+same deployment. Use a dedicated verified sender for production. Recovery links
+are single-use and expire within 30 minutes. No database schema update is needed.
+Existing sessions created before this release will require signing in again.
