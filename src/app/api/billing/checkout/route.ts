@@ -1,3 +1,4 @@
+import { accountTrial } from "@/core/trial";
 import { z } from "zod";
 import { billingConfig, billingProof, getBilling, paddleRequest } from "@/lib/billing";
 import { db } from "@/lib/db";
@@ -9,6 +10,8 @@ export const POST = handle(async () => {
   if (!config) throw new HttpError(503, "Checkout is unavailable until Orbit’s payment account is connected.");
   const owner = await db.workspaceMember.findFirst({ where: { userId: session.userId, workspaceId: session.workspaceId, role: "OWNER" }, select: { id: true } });
   if (!owner) throw new HttpError(403, "Only the workspace owner can subscribe.");
+  const user = await db.user.findUniqueOrThrow({ where: { id: session.userId }, select: { createdAt: true } });
+  if (accountTrial(user.createdAt).active) throw new HttpError(409, "Your free trial is active. Checkout opens when it ends.");
   rateLimit(`billing-checkout:${session.workspaceId}`, 4, 60_000);
   if ((await getBilling(session.workspaceId)).active) throw new HttpError(409, "Orbit Pro is already active. Open the billing portal to manage your plan.");
   try {
