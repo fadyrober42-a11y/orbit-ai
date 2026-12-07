@@ -1,13 +1,17 @@
+import { isSocialAction } from "@/core/social-actions";
+import { executeMetaAction } from "./meta";
 import { parseAutomationDefinition } from "@/core/automation-schema";
 import { executeRun, type CampaignState, type EngineStore, type LogEntry, type RunOutcome } from "@/core/engine";
 import { idempotencyKey, nextRun } from "@/core/schedule";
 import { db } from "./db";
 import { env } from "./env";
+import { getBilling } from "./billing";
+import { accountTrial } from "@/core/trial";
 import { getRegistry } from "./services";
 
 /** Prisma implementation of the engine's storage contract. Always scoped to one workspace. */
 class PrismaStore implements EngineStore {
-  constructor(private workspaceId: string) {}
+  constructor(private workspaceId: string, private simulation = false) {}
 
   async getCampaign(automationId: string): Promise<CampaignState | null> {
     const c = await db.followUpCampaign.findFirst({ where: { automationId, workspaceId: this.workspaceId }, orderBy: { id: "desc" } });
@@ -19,6 +23,7 @@ class PrismaStore implements EngineStore {
   }
 
   async saveCampaign(automationId: string, c: CampaignState) {
+    if (this.simulation) return;
     const data = {
       recipient: c.recipient, providerThreadId: c.threadId ?? null, rfcMessageId: c.rfcMessageId ?? null, attempts: c.attempts,
       lastSentAt: c.lastSentAt ?? null, repliedAt: c.repliedAt ?? null, status: c.status,
@@ -50,12 +55,15 @@ class PrismaStore implements EngineStore {
     return (await db.sentMessageKey.findUnique({ where: { key } })) !== null;
   }
   async markConfirmedSend(key: string, providerMessageId: string) {
+    if (this.simulation) return;
     await db.sentMessageKey.create({ data: { key, workspaceId: this.workspaceId, providerMessageId } });
   }
   async createReminder(title: string, notes?: string) {
+    if (this.simulation) return;
     await db.reminder.create({ data: { workspaceId: this.workspaceId, title, notes, dueAt: new Date() } });
   }
   async incrementExecutionCount(automationId: string) {
+    if (this.simulation) return 0;
     const a = await db.automation.update({ where: { id: automationId }, data: { executionCount: { increment: 1 } } });
     return a.executionCount;
   }
@@ -74,6 +82,7 @@ export interface ExecuteOptions {
   approvedStepIndex?: number;
   /** Force sandbox regardless of workspace setting (manual "Test"). */
   forceSandbox?: boolean;
+  scheduled?: boolean;
 }
 
 /** Runs one scheduled slot of an automation, end to end, persisting the outcome. */
@@ -81,6 +90,16 @@ export async function runSlot(workspaceId: string, automationId: string, slot: D
   const automation = await db.automation.findFirst({ where: { id: automationId, workspaceId }, include: { workspace: true } });
   if (!automation) throw new Error("Automation not found");
   const definition = parseAutomationDefinition(automation.definition);
+  if (opts.scheduled && automation.status !== "ACTIVE") return { status: "SKIPPED", reason: "automation is no longer active" };
+  if (opts.scheduled) {
+    const owners = await db.workspaceMember.findMany({ where: { workspaceId, role: "OWNER" }, select: { user: { select: { createdAt: true, deletedAt: true } } } });
+    const hasTrial = owners.some(({ user }) => !user.deletedAt && accountTrial(user.createdAt).active);
+    if (!hasTrial && !(await getBilling(workspaceId)).active) {
+      await db.automation.updateMany({ where: { id: automationId, workspaceId, status: "ACTIVE" }, data: { status: "PAUSED", nextRunAt: null } });
+      return { status: "SKIPPED", reason: "workspace trial has ended" };
+    }
+  }
+  const social = definition.actions.find(isSocialAction);
 
   let runId: string;
   if (opts.existingRunId) {
@@ -101,16 +120,31 @@ export async function runSlot(workspaceId: string, automationId: string, slot: D
 
   let outcome: RunOutcome;
   try {
-    const firstMail = definition.actions.find((a) => "connector" in a && a.connector !== "internal");
-    const acct = await resolveAccount(workspaceId, firstMail && "connector" in firstMail ? firstMail.connector : undefined);
-    outcome = await executeRun(
-      {
-        runId, automationId, definition, accountId: acct.id, selfAddress: acct.self, autonomy: automation.workspace.autonomy,
-        activatedByUser: automation.status !== "DRAFT" || opts.forceSandbox === true, sandbox: run.sandbox, emergencyStop: automation.workspace.emergencyStop,
-        slot, executionCount: automation.executionCount, approvedStepIndex: opts.approvedStepIndex,
-      },
-      { registry: getRegistry(), store: new PrismaStore(workspaceId), now: () => new Date() },
-    );
+    if (social) {
+      if (automation.workspace.emergencyStop) outcome = { status: "SKIPPED", reason: "emergency stop" };
+      else if (run.sandbox) {
+        await new PrismaStore(workspaceId).log(runId, { step: social.type, connector: social.connector, ok: true, providerStatus: "sandbox", message: "Simulated. Meta was not contacted." });
+        outcome = { status: "SUCCEEDED", completed: true };
+      } else if (!opts.scheduled || Date.now() - slot.getTime() > 15 * 60_000) {
+        outcome = { status: "FAILED", error: "The scheduled publishing window was missed. Review and reschedule.", retryable: false };
+      } else {
+        const providerId = await executeMetaAction(workspaceId, social);
+        await new PrismaStore(workspaceId).log(runId, { step: social.type, connector: social.connector, ok: true, providerStatus: "accepted", message: `Meta accepted ${providerId}` });
+        await db.automation.update({ where: { id: automationId }, data: { executionCount: { increment: 1 } } });
+        outcome = { status: "SUCCEEDED", completed: true };
+      }
+    } else {
+      const firstMail = definition.actions.find((a) => "connector" in a && a.connector !== "internal");
+      const acct = run.sandbox ? { id: "sandbox-account", self: "sandbox@orbit.local" } : await resolveAccount(workspaceId, firstMail && "connector" in firstMail ? firstMail.connector : undefined);
+      outcome = await executeRun(
+        {
+          runId, automationId, definition, accountId: acct.id, selfAddress: acct.self, autonomy: automation.workspace.autonomy,
+          activatedByUser: automation.status !== "DRAFT" || opts.forceSandbox === true, sandbox: run.sandbox, emergencyStop: automation.workspace.emergencyStop,
+          slot, executionCount: automation.executionCount, approvedStepIndex: opts.approvedStepIndex,
+        },
+        { registry: getRegistry(), store: new PrismaStore(workspaceId, run.sandbox), now: () => new Date() },
+      );
+    }
   } catch (e) {
     outcome = { status: "FAILED", error: e instanceof Error ? e.message : String(e), retryable: false };
     await db.executionLog.create({ data: { workspaceId, runId, step: "setup", ok: false, message: outcome.error } });
@@ -118,6 +152,8 @@ export async function runSlot(workspaceId: string, automationId: string, slot: D
 
   const runStatus = outcome.status === "SUCCEEDED" ? "SUCCEEDED" : outcome.status;
   await db.automationRun.update({ where: { id: runId }, data: { status: runStatus, finishedAt: new Date(), error: outcome.status === "FAILED" ? outcome.error : null } });
+
+  if (opts.forceSandbox) return outcome;
 
   // Update the automation's lifecycle + next scheduled time.
   if (outcome.status === "AWAITING_APPROVAL") {

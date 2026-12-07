@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { CalendarDraft } from "@/ai/calendar-command";
+import { calendarFile } from "@/core/calendar-file";
 import { api } from "@/lib/client";
 
 interface Account { id: string; email: string }
@@ -41,6 +42,15 @@ export function CalendarDraftCard({ draft, notifyAtStart = false }: { draft: Cal
     }
   }
 
+  function downloadCalendar() {
+    const url = URL.createObjectURL(new Blob([calendarFile(draft, eventId, notifyAtStart)], { type: "text/calendar;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "orbit-event.ics";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
+
   return (
     <div className="card stack" style={{ marginTop: 10 }}>
       <h2>{draft.title}</h2>
@@ -55,6 +65,7 @@ export function CalendarDraftCard({ draft, notifyAtStart = false }: { draft: Cal
         </>
       )}
       {accounts?.length === 0 && <Link className="btn" href="/integrations">Connect Google Calendar</Link>}
+      <button type="button" className="btn" onClick={downloadCalendar}>Download for Apple Calendar</button>
       {status === "saved" && <p role="status">Event added to Google Calendar.</p>}
       {error && <p role="alert" className="error">{error}</p>}
     </div>

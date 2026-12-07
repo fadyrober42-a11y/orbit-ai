@@ -73,6 +73,9 @@ export async function planAutomation(ai: AIProvider, opts: PlanOptions): Promise
 
     try {
       const definition = parseAutomationDefinition(json);
+      if (definition.actions.some((action) => action.type === "send_whatsapp" || action.type === "publish_instagram")) {
+        return { ok: false, error: "Use the review form in Automations to schedule WhatsApp or Instagram." };
+      }
       const warnings = groundingWarnings(definition, opts);
       if (warnings.some((w) => w.startsWith("BLOCK:"))) {
         return { ok: false, error: "Generated automation contains a recipient that was not in your request or contacts.", issues: warnings };

@@ -2,7 +2,9 @@ import { z } from "zod";
 import { IANAZone } from "luxon";
 import { draftCalendarCommand } from "@/ai/calendar-command";
 import { draftEmailCommand } from "@/ai/email-command";
+import { MockAIProvider } from "@/ai/mock";
 import { planAutomation } from "@/ai/planner";
+import { assistantGuide, conversationReply, isAutomationRequest } from "@/ai/conversation";
 import { draftReminderCommand } from "@/ai/reminder-command";
 import { requireTrial } from "@/lib/trial-access";
 import { db } from "@/lib/db";
@@ -17,7 +19,7 @@ const Input = z.object({ message: z.string().min(1).max(2000), conversationId: z
  */
 export const POST = handle(async (req) => {
   const s = await requireSession();
-  await requireTrial(s.userId);
+  await requireTrial(s.userId, s.workspaceId);
   rateLimit(`assistant:${s.userId}`, 20, 60_000);
   const { message, conversationId, timezone } = await body(req, Input);
 
@@ -59,10 +61,32 @@ export const POST = handle(async (req) => {
       : json({ conversationId: convo.id, kind: "calendar_clarify", choices: calendar.choices, reply });
   }
 
+  const provider = getAI(zone);
+  if (!isAutomationRequest(message) || /whatsapp|instagram/i.test(message)) {
+    const history = await db.aIConversationMessage.findMany({
+      where: { conversationId: convo.id, role: { in: ["user", "assistant"] } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 12, select: { role: true, content: true },
+    });
+    const messages = history.reverse().slice(history[0]?.role === "assistant" ? 1 : 0)
+      .map(({ role, content }) => ({ role: role === "user" ? "user" as const : "assistant" as const, content }));
+    const answer = /whatsapp|instagram|apple calendar/i.test(message)
+      ? { text: assistantGuide(message), inputTokens: 0, outputTokens: 0, model: "built-in" }
+      : await conversationReply(provider, messages, message).catch(() => ({ text: assistantGuide(message), inputTokens: 0, outputTokens: 0, model: "built-in" }));
+    const reply = answer.text.trim() || assistantGuide(message);
+    await db.aIConversationMessage.create({ data: { conversationId: convo.id, role: "assistant", content: reply, inputTokens: answer.inputTokens, outputTokens: answer.outputTokens } });
+    return json({ conversationId: convo.id, kind: "answer", reply, assistantMode: answer.model === "built-in" ? "built-in" : "AI" });
+  }
   const contacts = await db.contact.findMany({ where: { workspaceId: s.workspaceId, email: { not: null } }, select: { email: true }, take: 500 });
-  const plan = await planAutomation(getAI(ws.timezone), {
-    userRequest: message, timezone: ws.timezone, knownContactEmails: contacts.map((c: { email: string | null }) => c.email!).filter(Boolean),
-  });
+  const options = {
+    userRequest: message, timezone: zone, knownContactEmails: contacts.map((c: { email: string | null }) => c.email!).filter(Boolean),
+  };
+  let planner = provider;
+  let plan;
+  try { plan = await planAutomation(planner, options); }
+  catch {
+    planner = new MockAIProvider(zone);
+    plan = await planAutomation(planner, options);
+  }
 
   if (!plan.ok) {
     const reply = plan.error + (plan.issues?.length ? ` (${plan.issues.join("; ")})` : "");
@@ -78,5 +102,5 @@ export const POST = handle(async (req) => {
   });
   await db.auditLog.create({ data: { workspaceId: s.workspaceId, actorId: s.userId, action: "automation.drafted", target: automation.id } });
 
-  return json({ conversationId: convo.id, kind: "draft", automationId: automation.id, preview: plan.preview, warnings: plan.warnings, aiProvider: getAI(ws.timezone).name });
+  return json({ conversationId: convo.id, kind: "draft", automationId: automation.id, preview: plan.preview, warnings: plan.warnings, aiProvider: planner.name });
 });

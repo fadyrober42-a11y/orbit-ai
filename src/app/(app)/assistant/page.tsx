@@ -38,7 +38,7 @@ export default function Assistant() {
       setConversationId(r.conversationId);
       setPendingTime(r.choices);
       setTurns((t) => [...t, r.kind === "draft"
-        ? { role: "assistant", text: `I drafted "${r.preview.name}". It is not active yet. Review it below.`, draft: { automationId: r.automationId, preview: r.preview, warnings: r.warnings, aiProvider: r.aiProvider } }
+        ? { role: "assistant", text: `I drafted "${r.preview.name}". Review it below to activate it.`, draft: { automationId: r.automationId, preview: r.preview, warnings: r.warnings, aiProvider: r.aiProvider } }
         : { role: "assistant", text: r.reply, email: r.email, reminder: r.reminder, calendar: r.calendar, choices: r.choices }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -50,16 +50,18 @@ export default function Assistant() {
       <header className="orbit-assistant-hero">
         <p className="orbit-kicker">Your personal assistant</p>
         <h1>Hi, I’m Orbit.</h1>
+        <div className="orbit-art" aria-hidden="true"><i /><i /><i /></div>
         <p>What’s on your mind? I can keep track of a reminder, help you stay in touch, or make space in your calendar.</p>
       </header>
-      <div className="list" style={{ marginBottom: 16 }}>
+      <section className="orbit-conversation" aria-label="Conversation">
+      <div className="orbit-chat-log" role="log" aria-live="polite">
         {turns.length === 0 && <div className="row orbit-starters" aria-label="Ask Orbit">
-          {["Remind me to check in with Maya tomorrow at 6 PM", "Schedule time to plan my week tomorrow at 10 AM", "Help me check in with Maya"].map((example) => (
+          {["Remind me to check in with Maya tomorrow at 6 PM", "Schedule time to plan my week tomorrow at 10 AM", "Help me check in with Maya", "Remind me to plan my day every day at 09:00"].map((example) => (
             <button key={example} type="button" className="btn" onClick={() => setInput(example)}>{example}</button>
           ))}
         </div>}
         {turns.map((t, i) => (
-          <div key={i}>
+          <div key={i} className="orbit-chat-turn" data-role={t.role}>
             <div className="label">{t.role === "user" ? "You" : "Orbit"}</div>
             <div>{t.text}</div>
             {t.choices && t.choices === pendingTime && (
@@ -73,12 +75,14 @@ export default function Assistant() {
             {t.draft && <DraftCard {...t.draft} />}
           </div>
         ))}
+        {busy && <p className="orbit-thinking" role="status">Orbit is thinking<span aria-hidden="true">…</span></p>}
       </div>
       {error && <div className="error" role="alert">{error}</div>}
       <form onSubmit={send} className="row" style={{ flexWrap: "nowrap" }}>
         <input aria-label="Message" placeholder="Ask Orbit to help…" value={input} onChange={(e) => setInput(e.target.value)} maxLength={2000} />
         <button className="btn primary" disabled={busy || !input.trim()} type="submit">{busy ? "Thinking…" : "Send"}</button>
       </form>
+      </section>
     </>
   );
 }

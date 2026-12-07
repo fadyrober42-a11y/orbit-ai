@@ -41,14 +41,19 @@ function parseRequest(text: string, tz: string) {
       approval: { required_before_activation: true, required_before_each_send: false },
     };
   }
-  if (/remind/.test(lower)) {
-    return {
-      name: text.slice(0, 60),
-      trigger: { type: "daily", time: "09:00", timezone: tz },
-      actions: [{ type: "create_reminder", title: text.slice(0, 120) }],
-      stop_conditions: {},
-      approval: { required_before_activation: true },
-    };
+  const daily = /remind me to (.+?) every day at (\d{1,2}):(\d{2})[.!]?$/i.exec(text);
+  if (daily) {
+    const hour = Number(daily[2]);
+    const minute = Number(daily[3]);
+    if (hour < 24 && minute < 60) {
+      return {
+        name: daily[1]!.slice(0, 120),
+        trigger: { type: "daily", time: String(hour).padStart(2, "0") + ":" + daily[3], timezone: tz },
+        actions: [{ type: "create_reminder", title: daily[1]!.slice(0, 300) }],
+        approval: { required_before_activation: true },
+      };
+    }
   }
-  return { error: "The mock AI provider only understands follow-up and reminder requests. Set AI_PROVIDER=anthropic for full natural language." };
+  if (/remind/.test(lower)) return { error: "Choose a daily time using 24-hour notation, for example “Remind me to read every day at 18:00.”" };
+  return { error: "Try describing a daily reminder, or open Automations to schedule a WhatsApp message or Instagram post." };
 }

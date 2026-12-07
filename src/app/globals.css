@@ -192,3 +192,25 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .orbit-example-chat p { padding: 13px; background: #e3d7ff14; border-radius: 12px; }
 .orbit-example-chat p strong { display: block; color: #fff; font-size: 13px; margin-bottom: 3px; }
 .recovery-option { margin-top: 18px; }
+
+.orbit-assistant-hero { isolation: isolate; position: relative; overflow: hidden; background: linear-gradient(112deg,#261044 5%,#4735a2 49%,#09697d 100%); }
+.orbit-assistant-hero .orbit-art { top: -90%; right: 0; animation: public-orbit-enter 700ms ease-out both, orbit-drift 14s ease-in-out 700ms infinite alternate; }
+.orbit-hero { background: linear-gradient(128deg,#1c113b 7%,#472271 50%,#005b66 102%); }
+.orbit-hero .orbit-art { animation: public-orbit-enter 700ms ease-out both, orbit-drift 16s ease-in-out 700ms infinite alternate; }
+.orbit-conversation { background: var(--surface); border: 1px solid var(--border); border-radius: 19px; padding: clamp(13px, 3vw, 25px); box-shadow: var(--shadow); }
+.orbit-chat-log { display: grid; gap: 13px; margin-bottom: 18px; }
+.orbit-chat-turn { width: fit-content; max-width: min(760px, 96%); padding: 10px 14px; background: color-mix(in srgb,var(--accent) 8%,var(--surface)); border-radius: 13px 13px 13px 3px; overflow-wrap: anywhere; animation: chat-arrive 220ms ease-out both; }
+.orbit-chat-turn[data-role="user"] { justify-self: end; background: color-mix(in srgb,#10b9a3 15%,var(--surface)); border-radius: 13px 13px 3px 13px; }
+.orbit-chat-turn > div:nth-child(2) { white-space: pre-wrap; }
+.orbit-chat-turn .card { min-width: 0; margin-top: 8px; }
+.orbit-thinking { color: var(--muted); margin: 0; }
+.orbit-starters .btn:nth-child(3n + 1) { border-color: #b195de; }
+.orbit-starters .btn:nth-child(3n + 2) { border-color: #55aaac; }
+.orbit-starters .btn:nth-child(3n) { border-color: #d8a479; }
+.orbit-automation-builder, .orbit-mode-row { margin-bottom: 16px; }
+.orbit-automation-builder form { max-width: 560px; }
+.orbit-social-preview { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 6px 12px; }
+.orbit-social-preview dd { margin: 0; overflow-wrap: anywhere; }
+@keyframes orbit-drift { from { transform: rotate(-30deg) scaleY(.71); } to { transform: translate(-45px, 22px) rotate(-19deg) scaleY(.71); } }
+@keyframes chat-arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .orbit-chat-turn, .orbit-hero .orbit-art, .orbit-assistant-hero .orbit-art { animation: none; } }

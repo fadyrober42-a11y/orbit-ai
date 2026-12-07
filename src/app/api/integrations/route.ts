@@ -38,12 +38,14 @@ export const GET = handle(async () => {
   const gmail = settings("gmail", gmailSendScope);
   const calendar = settings("google_calendar", calendarEventScope);
   const calendarConnected = accounts.some((account) => account.provider === "google_calendar" && account.status === "CONNECTED");
+  const meta = accounts.filter((a) => ["whatsapp", "instagram"].includes(a.provider) && a.status === "CONNECTED")
+    .map(({ id, provider, externalId }) => ({ id, provider, label: externalId }));
   const items = [...built, {
     id: "google_calendar", name: "Google Calendar", category: "Calendar",
     status: calendarConnected ? "working" : "needs_configuration",
     connection: calendarConnected ? "CONNECTED" : "NOT_CONNECTED",
     actions: ["View upcoming events", "Create an event"],
     scopes: [], requires: [],
-  }, ...plannedConnectors().filter(({ id }) => id !== "google_calendar")];
-  return json({ items, mode: e.CONNECTOR_MODE, gmail, calendar });
+  }, ...plannedConnectors().filter(({ id }) => id !== "google_calendar" && id !== "whatsapp")];
+  return json({ items, mode: e.CONNECTOR_MODE, gmail, calendar, meta, canManage });
 });

@@ -18,7 +18,7 @@ export const POST = handle(async (request) => {
   if (!config) throw new HttpError(503, "Live Gmail is not configured.");
   if (request.headers.get("origin") !== config.callback.origin) throw new HttpError(403, "Use Orbit's configured app address.");
   const session = await requireSession();
-  await requireTrial(session.userId);
+  await requireTrial(session.userId, session.workspaceId);
   await requireMailAdmin(session);
   rateLimit(`gmail-send:${session.workspaceId}`, 10, 60_000);
   const { accountId, to, subject, message } = await body(request, Message);

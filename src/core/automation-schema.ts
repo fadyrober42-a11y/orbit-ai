@@ -1,3 +1,4 @@
+import { InstagramAction, WhatsAppAction, isSocialAction } from "./social-actions";
 import { z } from "zod";
 
 /**
@@ -39,6 +40,7 @@ export const TriggerSchema = z.discriminatedUnion("type", [
 export const ConnectorIdSchema = z.enum(["gmail", "outlook", "internal"]);
 
 export const ActionSchema = z.discriminatedUnion("type", [
+  WhatsAppAction, InstagramAction,
   z.object({
     type: z.literal("send_email"),
     connector: z.enum(["gmail", "outlook"]),
@@ -141,6 +143,11 @@ export function validateBusinessRules(d: AutomationDefinition): void {
     if (minutes < 15) issues.push("trigger: interval must be at least 15 minutes (anti-spam safeguard)");
   }
 
+  if (d.actions.some(isSocialAction) &&
+      (d.actions.length !== 1 || d.trigger.type !== "once" || !d.approval.required_before_activation)) {
+    issues.push("Schedule one WhatsApp message or Instagram image per automation and review it before activation.");
+  }
+
   const sendsExternal = d.actions.some((a) => a.type === "send_email" || a.type === "send_follow_up");
   const hasFollowUp = d.actions.some((a) => a.type === "send_follow_up");
 
@@ -168,7 +175,7 @@ export function validateBusinessRules(d: AutomationDefinition): void {
 /** Human-readable preview shown to the user before activation (spec section 3). */
 export function buildPreview(d: AutomationDefinition) {
   const connectors = [...new Set(d.actions.map((a) => a.connector).filter((c) => c !== "internal"))];
-  const recipients = d.actions.flatMap((a) => (a.type === "send_email" ? a.to : []));
+  const recipients = d.actions.flatMap((a) => (a.type === "send_email" ? a.to : a.type === "send_whatsapp" ? [a.to] : []));
   const bodies = d.actions.flatMap((a) =>
     a.type === "send_email" ? [a.body] : a.type === "send_follow_up" && a.body ? [a.body] : [],
   );
@@ -180,7 +187,7 @@ export function buildPreview(d: AutomationDefinition) {
     messageContent: bodies,
     conditions: d.conditions,
     stopConditions: d.stop_conditions,
-    requiredPermissions: connectors.map((c) => (c === "gmail" ? "gmail.send, gmail.readonly" : "Mail.Send, Mail.Read")),
+    requiredPermissions: connectors.map((c) => (c === "gmail" ? "gmail.send, gmail.readonly" : c === "whatsapp" ? "whatsapp_business_messaging" : c === "instagram" ? "instagram_business_content_publish" : "Mail.Send, Mail.Read")),
     approvalRequired: d.approval.required_before_activation || d.approval.required_before_each_send,
   };
 }

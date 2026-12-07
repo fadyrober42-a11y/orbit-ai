@@ -1,3 +1,7 @@
+import { isSocialAction } from "@/core/social-actions";
+import { requireMailAdmin } from "@/lib/google-oauth";
+import { requireMetaAccount } from "@/lib/meta";
+import { schedulerConfigured } from "@/lib/job-scheduler";
 import { requireTrial } from "@/lib/trial-access";
 import { buildPreview, parseAutomationDefinition } from "@/core/automation-schema";
 import { canActivate } from "@/core/policy";
@@ -10,14 +14,24 @@ import { runSlot } from "@/lib/runner";
 export const POST = handle(async (_req, { params }) => {
   const s = await requireSession();
   const { id, action } = (await params) as { id: string; action: string };
-  if (["activate", "test", "run", "duplicate"].includes(action)) await requireTrial(s.userId);
+  if (["activate", "test", "run", "duplicate"].includes(action)) await requireTrial(s.userId, s.workspaceId);
   const a = await db.automation.findFirst({ where: { id, workspaceId: s.workspaceId } });
   if (!a) throw new HttpError(404, "Automation not found");
   const def = parseAutomationDefinition(a.definition);
+  const social = def.actions.find(isSocialAction);
   const audit = (what: string) => db.auditLog.create({ data: { workspaceId: s.workspaceId, actorId: s.userId, action: what, target: id } });
 
   switch (action) {
     case "activate": {
+      if (def.trigger.type !== "webhook" && !schedulerConfigured()) {
+        throw new HttpError(503, "The cloud scheduler is offline. You can save drafts and test them in sandbox.");
+      }
+      if (social) {
+        await requireMailAdmin(s);
+        const workspace = await db.workspace.findUniqueOrThrow({ where: { id: s.workspaceId }, select: { sandboxMode: true } });
+        if (workspace.sandboxMode) throw new HttpError(409, "Enable live actions in Automations before scheduling a Meta action.");
+        await requireMetaAccount(s.workspaceId, social);
+      }
       const c = canActivate("user", a.status);
       if (!c.ok) throw new HttpError(409, c.reason ?? "Cannot activate");
       const next = nextRun(def.trigger, new Date(), new Date(), def.conditions.allowed_hours);
@@ -38,6 +52,7 @@ export const POST = handle(async (_req, { params }) => {
       return json({ ok: true, sandbox: true, outcome });
     }
     case "run": {
+      if (social) throw new HttpError(409, "Use the confirmed schedule for this Meta action.");
       // Real run now, subject to workspace sandbox setting and the approval policy.
       rateLimit(`run:${s.userId}`, 10, 60_000);
       if (a.status === "DRAFT") throw new HttpError(409, "Activate this automation (or use Test) before running it");
