@@ -43,6 +43,11 @@ export default function Overview() {
       {d.mode.sandbox && <div className="banner">Sandbox mode is on: automations are simulated and nothing is sent to real recipients.</div>}
       {error && <div className="error" role="alert">{error}</div>}
 
+      <Link href="/deadline-rescue" className="card overview-rescue">
+        <div><strong>Deadline Rescue</strong><p>See whether a pending client reply could delay delivery.</p></div>
+        <span aria-hidden="true">→</span>
+      </Link>
+
       <div className="grid">
         <Stat label="Active automations" value={c.activeAutomations} />
         <Stat label="Messages sent (confirmed by provider)" value={c.messagesSent} note={c.simulatedMessages ? `${c.simulatedMessages} simulated, not counted` : undefined} />
