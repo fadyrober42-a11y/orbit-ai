@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { conversationReply } from "@/ai/conversation";
-import { GatewayAIProvider, gatewayToken } from "@/ai/gateway";
+import { GatewayAIProvider, GatewayProviderError, gatewayToken } from "@/ai/gateway";
 import { GatewayQuotaError } from "@/lib/gateway-budget";
 import { body, handle, HttpError, json } from "@/lib/http";
 
@@ -21,6 +21,9 @@ export const POST = handle(async (request) => {
   } catch (error) {
     if (error instanceof GatewayQuotaError) throw new HttpError(429, error.message);
     console.warn("Orbit preview AI could not complete a request.", error instanceof Error && /^AI Gateway returned HTTP \d+\.$/.test(error.message) ? error.message : "");
-    throw new HttpError(503, "Orbit’s AI provider couldn’t answer just now. Try again shortly.");
+    if (error instanceof GatewayProviderError) {
+      return json({ error: "Orbit’s cloud model is temporarily unavailable. Try on-device AI if your browser supports it.", providerStatus: error.status }, 503);
+    }
+    return json({ error: "Orbit couldn’t complete the AI request. Try on-device AI if your browser supports it.", failure: "request-or-response" }, 503);
   }
 });

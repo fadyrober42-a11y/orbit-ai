@@ -3,7 +3,13 @@ import { z } from "zod";
 import type { AIMessage, AIProvider, AIResult } from "./provider";
 import { reserveGatewayRequest } from "@/lib/gateway-budget";
 
-const model = "google/gemini-2.5-flash-lite";
+const models = ["google/gemini-2.5-flash-lite", "openai/gpt-5-nano"];
+
+export class GatewayProviderError extends Error {
+  constructor(public readonly status: number) {
+    super(`AI Gateway returned HTTP ${status}.`);
+  }
+}
 const responseSchema = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string().min(1) }) })).nonempty(),
   usage: z.object({ prompt_tokens: z.number(), completion_tokens: z.number() }).optional(),
@@ -33,20 +39,24 @@ export class GatewayAIProvider implements AIProvider {
   async complete({ system, messages, maxTokens }: {
     system: string; messages: AIMessage[]; maxTokens?: number;
   }): Promise<AIResult> {
-    await reserveGatewayRequest(this.actor, this.guest);
-    const response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        max_tokens: Math.min(maxTokens ?? 700, 750),
-        messages: [{ role: "system", content: system.slice(0, 4000) }, ...compactHistory(messages)],
-      }),
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(18000),
-    });
-    if (!response.ok) throw new Error(`AI Gateway returned HTTP ${response.status}.`);
-    const result = responseSchema.parse(await response.json());
-    return { text: result.choices[0].message.content, inputTokens: result.usage?.prompt_tokens ?? 0,
-      outputTokens: result.usage?.completion_tokens ?? 0, model };
+    for (const [index, model] of models.entries()) {
+      await reserveGatewayRequest(this.actor, this.guest);
+      const response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          max_completion_tokens: Math.min(maxTokens ?? 700, 750),
+          messages: [{ role: "system", content: system.slice(0, 4000) }, ...compactHistory(messages)],
+        }),
+        cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok && [400, 404, 429, 503].includes(response.status) && index < models.length - 1) continue;
+      if (!response.ok) throw new GatewayProviderError(response.status);
+      const result = responseSchema.parse(await response.json());
+      return { text: result.choices[0].message.content, inputTokens: result.usage?.prompt_tokens ?? 0,
+        outputTokens: result.usage?.completion_tokens ?? 0, model };
+    }
+    throw new GatewayProviderError(503);
   }
 }
