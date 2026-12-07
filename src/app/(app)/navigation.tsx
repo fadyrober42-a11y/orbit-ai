@@ -4,9 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const links = [
-  { href: "/dashboard", label: "Overview" },
-  { href: "/deadline-rescue", label: "Deadline Rescue" },
-  { href: "/assistant", label: "AI Assistant" },
+  { href: "/assistant", label: "Ask Orbit" },
+  { href: "/dashboard", label: "My day" },
   { href: "/automations", label: "Automations" },
   { href: "/integrations", label: "Integrations" },
   { href: "/pricing", label: "Plans & pricing" },

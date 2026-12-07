@@ -1,3 +1,4 @@
+import { requireTrial } from "@/lib/trial-access";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { calendarEventScope, googleOAuthConfig, requireMailAdmin } from "@/lib/google-oauth";
@@ -11,6 +12,7 @@ const EventInput = z.object({
   title: z.string().trim().min(1).max(250),
   start: z.string().datetime({ offset: true }),
   end: z.string().datetime({ offset: true }),
+  notifyAtStart: z.boolean().optional(),
 }).refine((event) => Date.parse(event.end) > Date.parse(event.start), { message: "End time must be after start time." });
 
 const EventTime = z.object({ date: z.string().optional(), dateTime: z.string().optional() });
@@ -19,6 +21,7 @@ const List = z.object({ items: z.array(Event).optional() });
 
 async function calendarHeaders(accountId: string | null, writing = false) {
   const session = await requireSession();
+  if (writing) await requireTrial(session.userId);
   await requireMailAdmin(session);
   rateLimit(`calendar:${session.workspaceId}`, 30, 60_000);
   if (!accountId) throw new HttpError(400, "Choose a Google Calendar account.");
@@ -70,12 +73,13 @@ export const POST = handle(async (request) => {
   if (!config || request.headers.get("origin") !== config.callback.origin) {
     throw new HttpError(403, "Open Orbit at its configured app address.");
   }
-  const { accountId, eventId, title, start, end } = await body(request, EventInput);
+  const { accountId, eventId, title, start, end, notifyAtStart } = await body(request, EventInput);
   const headers = await calendarHeaders(accountId, true);
+  const reminder = notifyAtStart ? { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 0 }] } } : {};
   const response = await calendarRequest(EventsURL, {
     method: "POST",
     headers,
-    body: JSON.stringify({ id: eventId, summary: title, start: { dateTime: start }, end: { dateTime: end } }),
+    body: JSON.stringify({ id: eventId, summary: title, start: { dateTime: start }, end: { dateTime: end }, ...reminder }),
   });
   if (response.status === 409) {
     const existing = await calendarRequest(`${EventsURL}/${eventId}`, { headers });

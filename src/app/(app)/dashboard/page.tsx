@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { Reminders } from "../reminders";
 import { api } from "@/lib/client";
 
 type Dash = Awaited<ReturnType<typeof load>>;
@@ -43,10 +44,11 @@ export default function Overview() {
       {d.mode.sandbox && <div className="banner">Sandbox mode is on: automations are simulated and nothing is sent to real recipients.</div>}
       {error && <div className="error" role="alert">{error}</div>}
 
-      <Link href="/deadline-rescue" className="card overview-rescue">
-        <div><strong>Deadline Rescue</strong><p>See whether a pending client reply could delay delivery.</p></div>
+      <Link href="/assistant" className="card orbit-dashboard-assistant">
+        <div><strong>Ask Orbit</strong><p>Set a reminder, plan your day, or check in with someone.</p></div>
         <span aria-hidden="true">→</span>
       </Link>
+      <Reminders />
 
       <div className="grid">
         <Stat label="Active automations" value={c.activeAutomations} />

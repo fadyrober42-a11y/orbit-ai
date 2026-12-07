@@ -9,23 +9,19 @@ export default function Home() {
         <section className="orbit-hero">
           <div className="orbit-art" aria-hidden="true"><i /><i /><i /></div>
           <div>
-            <p className="orbit-kicker">Orbit AI</p>
-            <h1>Keep client work on schedule.</h1>
-            <p>See when a late reply puts delivery at risk. Orbit calculates your cutoff and prepares a follow-up you can review.</p>
+            <p className="orbit-kicker">Your personal assistant</p>
+            <h1>Make room for what matters.</h1>
+            <p>Ask Orbit to remember a task, plan your day, or help you keep in touch with someone.</p>
             <div className="row">
-              <Link className="btn primary orbit-submit" href="/login">Open the free beta</Link>
+              <Link className="btn primary orbit-submit" href="/login?mode=signup">Start 30-day free trial</Link>
               <Link className="btn orbit-secondary" href="/pricing">See plans</Link>
             </div>
           </div>
-          <div className="orbit-example" aria-label="Deadline Rescue example">
-            <h2>Final design approval</h2>
-            <dl>
-              <div><dt>Delivery deadline</dt><dd>Friday, 4 PM</dd></div>
-              <div><dt>Expected client reply</dt><dd>Friday, 3 PM</dd></div>
-              <div><dt>Latest safe reply</dt><dd>Friday, 1 PM</dd></div>
-            </dl>
-            <p><strong>At risk.</strong> An earlier approval gives you the three hours you need to finish.</p>
-          </div>
+          <section className="orbit-example orbit-example-chat" aria-labelledby="orbit-example-title">
+            <h2 id="orbit-example-title">A quick check-in</h2>
+            <p><strong>You</strong> Remind me to check in with Maya tomorrow at 6 PM.</p>
+            <p><strong>Orbit</strong> I can save that for tomorrow at 6 PM. Want to add it to your reminders?</p>
+          </section>
         </section>
       </main>
     </div>

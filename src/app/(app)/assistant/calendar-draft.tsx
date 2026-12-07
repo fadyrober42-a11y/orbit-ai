@@ -7,7 +7,7 @@ import { api } from "@/lib/client";
 
 interface Account { id: string; email: string }
 
-export function CalendarDraftCard({ draft }: { draft: CalendarDraft }) {
+export function CalendarDraftCard({ draft, notifyAtStart = false }: { draft: CalendarDraft; notifyAtStart?: boolean }) {
   const [accounts, setAccounts] = useState<Account[]>();
   const [accountId, setAccountId] = useState("");
   const [eventId] = useState(() => crypto.randomUUID().replaceAll("-", ""));
@@ -32,7 +32,7 @@ export function CalendarDraftCard({ draft }: { draft: CalendarDraft }) {
     try {
       await api("/api/integrations/google-calendar/events", {
         method: "POST",
-        body: { accountId, eventId, title: draft.title, start: draft.start, end: draft.end },
+        body: { accountId, eventId, title: draft.title, start: draft.start, end: draft.end, notifyAtStart },
       });
       setStatus("saved");
     } catch (err) {
@@ -45,6 +45,7 @@ export function CalendarDraftCard({ draft }: { draft: CalendarDraft }) {
     <div className="card stack" style={{ marginTop: 10 }}>
       <h2>{draft.title}</h2>
       <p>{format.format(new Date(draft.start))} to {format.format(new Date(draft.end))} ({draft.timezone})</p>
+      {notifyAtStart && <p className="note">Google Calendar will handle the alert at the scheduled time based on your notification settings.</p>}
       {accounts && accounts.length > 0 && status !== "saved" && (
         <>
           <label>Calendar account <select value={accountId} disabled={status !== "idle"} onChange={(event) => setAccountId(event.target.value)}>

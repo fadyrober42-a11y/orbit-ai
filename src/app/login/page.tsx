@@ -11,7 +11,10 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    setRegister(new URLSearchParams(window.location.search).get("mode") === "signup");
+    setReady(true);
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,7 +32,7 @@ export default function LoginPage() {
         method: "POST",
         body: register ? { ...credentials, name: String(name).trim(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } : credentials,
       });
-      window.location.assign("/dashboard");
+      window.location.assign("/assistant");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not sign in.");
       setBusy(false);
@@ -39,7 +42,7 @@ export default function LoginPage() {
   return (
     <AuthFrame>
       <h1 id="auth-heading">{register ? "Create your account" : "Welcome back"}</h1>
-      <p className="auth-summary">{register ? "Start with the free Orbit beta." : "Sign in to your Orbit workspace."}</p>
+      <p className="auth-summary">{register ? "Start your 30-day free trial." : "Sign in to your Orbit workspace."}</p>
       <form className="orbit-form" method="post" onSubmit={submit}>
         {register && <label>Name<input name="name" autoComplete="name" maxLength={100} required /></label>}
         <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>

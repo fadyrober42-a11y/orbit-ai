@@ -1,3 +1,4 @@
+import { requireTrial } from "@/lib/trial-access";
 import { buildPreview, parseAutomationDefinition } from "@/core/automation-schema";
 import { canActivate } from "@/core/policy";
 import { nextRun } from "@/core/schedule";
@@ -9,6 +10,7 @@ import { runSlot } from "@/lib/runner";
 export const POST = handle(async (_req, { params }) => {
   const s = await requireSession();
   const { id, action } = (await params) as { id: string; action: string };
+  if (["activate", "test", "run", "duplicate"].includes(action)) await requireTrial(s.userId);
   const a = await db.automation.findFirst({ where: { id, workspaceId: s.workspaceId } });
   if (!a) throw new HttpError(404, "Automation not found");
   const def = parseAutomationDefinition(a.definition);
