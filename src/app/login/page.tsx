@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
 import { AuthFrame } from "../auth-frame";
 
@@ -10,6 +10,8 @@ export default function LoginPage() {
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,11 +55,11 @@ export default function LoginPage() {
           {register && <p className="note">Use at least 10 characters.</p>}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn primary orbit-submit" disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
+        <button className="btn primary orbit-submit" disabled={!ready || busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
       </form>
       <p className="auth-switch">
         {register ? "Already have an account?" : "New to Orbit?"}{" "}
-        <button type="button" disabled={busy} onClick={() => { setRegister(!register); setVisible(false); setError(""); }}>
+        <button type="button" disabled={!ready || busy} onClick={() => { setRegister(!register); setVisible(false); setError(""); }}>
           {register ? "Sign in" : "Create an account"}
         </button>
       </p>

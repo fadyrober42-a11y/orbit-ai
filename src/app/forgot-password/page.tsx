@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
 import { AuthFrame } from "../auth-frame";
 
 export default function ForgotPassword() {
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
 
@@ -34,7 +36,7 @@ export default function ForgotPassword() {
           <form className="orbit-form" method="post" onSubmit={submit}>
             <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
             {error && <p className="error" role="alert">{error}</p>}
-            <button className="btn primary orbit-submit" type="submit" disabled={busy}>{busy ? "Requesting…" : "Send reset link"}</button>
+            <button className="btn primary orbit-submit" type="submit" disabled={!ready || busy}>{busy ? "Requesting…" : "Send reset link"}</button>
           </form>
         </>
       )}
