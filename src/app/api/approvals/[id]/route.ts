@@ -1,3 +1,4 @@
+import { requireTrial } from "@/lib/trial-access";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { body, handle, HttpError, json, requireSession } from "@/lib/http";
@@ -9,6 +10,7 @@ export const POST = handle(async (req, { params }) => {
   const s = await requireSession();
   const { id } = (await params) as { id: string };
   const { decision } = await body(req, Input);
+  if (decision === "approve") await requireTrial(s.userId);
 
   // Scoped lookup: another workspace's approval is indistinguishable from a missing one.
   const approval = await db.approvalRequest.findFirst({ where: { id, workspaceId: s.workspaceId }, include: { run: true } });

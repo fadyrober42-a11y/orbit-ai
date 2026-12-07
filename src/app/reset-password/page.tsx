@@ -7,6 +7,7 @@ import { AuthFrame } from "../auth-frame";
 
 export default function ResetPassword() {
   const resetToken = useRef<string | undefined>(undefined);
+  const [google, setGoogle] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -17,12 +18,13 @@ export default function ResetPassword() {
       resetToken.current = window.location.hash.slice(1);
       window.history.replaceState(window.history.state, "", "/reset-password");
     }
+    setGoogle(new URLSearchParams(window.location.search).get("google") === "verified");
     setReady(true);
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !resetToken.current) return;
+    if (busy || (!resetToken.current && !google)) return;
     const data = new FormData(event.currentTarget);
     const password = String(data.get("password"));
     if (password !== data.get("confirmPassword")) {
@@ -38,6 +40,7 @@ export default function ResetPassword() {
     try {
       await api("/api/auth/reset-password", { method: "POST", body: { token: resetToken.current, password } });
       resetToken.current = undefined;
+      setGoogle(false);
       setSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not reset your password.");
@@ -50,8 +53,8 @@ export default function ResetPassword() {
     <AuthFrame>
       <h1 id="auth-heading">{saved ? "Password changed" : "Choose a new password"}</h1>
       {saved && <p className="auth-summary" role="status">Sign in with your new password.</p>}
-      {ready && !saved && !resetToken.current && <p className="auth-summary">Open the link in your reset email or <Link href="/forgot-password">request a new link</Link>.</p>}
-      {ready && resetToken.current && (
+      {ready && !saved && !resetToken.current && !google && <p className="auth-summary">Open the link in your reset email or <Link href="/forgot-password">request a new link</Link>.</p>}
+      {ready && !saved && (resetToken.current || google) && (
         <form className="orbit-form" method="post" onSubmit={submit}>
           <label>New password<input name="password" autoComplete="new-password" type="password" minLength={10} required /></label>
           <label>Confirm new password<input name="confirmPassword" autoComplete="new-password" type="password" minLength={10} required /></label>

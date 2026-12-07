@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { decryptSecret } from "@/core/crypto";
 import { googleOAuthConfig, googleStateCookie, type GoogleIntegration, requireMailAdmin, storeGoogleAccount } from "@/lib/google-oauth";
+import { finishGoogleRecovery, recoveryCookieOptions, recoveryGrantCookie, recoveryGrantOptions, recoveryStateCookie } from "@/lib/google-recovery";
 import { handle, HttpError, requireSession } from "@/lib/http";
 
 const State = z.object({
@@ -13,9 +14,19 @@ const State = z.object({
 export const GET = handle(async (request) => {
   const config = googleOAuthConfig();
   if (!config) throw new HttpError(503, "Gmail sign-in is not configured.");
+  const params = new URL(request.url).searchParams;
+  if (params.get("state")?.startsWith("recover.")) {
+    const jar = await cookies();
+    const grant = await finishGoogleRecovery(config, params, jar.get(recoveryStateCookie)?.value).catch(() => null);
+    const secure = config.callback.protocol === "https:";
+    const response = NextResponse.redirect(new URL(grant ? "/reset-password?google=verified" : "/forgot-password?google=failed", config.callback), 303);
+    response.headers.set("Cache-Control", "no-store");
+    response.cookies.set(recoveryStateCookie, "", recoveryCookieOptions(config.callback.pathname, 0, secure));
+    response.cookies.set(recoveryGrantCookie, grant ?? "", recoveryGrantOptions(grant ? 600 : 0, secure));
+    return response;
+  }
   const session = await requireSession();
   await requireMailAdmin(session);
-  const params = new URL(request.url).searchParams;
   const cookie = (await cookies()).get(googleStateCookie)?.value;
   let result = "failed";
   let integration: GoogleIntegration = "gmail";

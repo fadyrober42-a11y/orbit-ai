@@ -9,9 +9,9 @@ export function AuthFrame({ children }: { children: ReactNode }) {
         <section className="auth-story">
           <div className="orbit-art" aria-hidden="true"><i /><i /><i /></div>
           <div className="auth-story-copy">
-            <p className="orbit-kicker">Deadline Rescue</p>
-            <h2>Know sooner when delivery is at risk.</h2>
-            <p>Find your latest safe reply time and follow up with clients before a late approval stalls the work.</p>
+            <p className="orbit-kicker">Your personal assistant</p>
+            <h2>A little help for the day ahead.</h2>
+            <p>Remember what matters, make time for your plans, and stay in touch with the people you care about.</p>
           </div>
         </section>
         <section className="auth-pane" aria-labelledby="auth-heading">

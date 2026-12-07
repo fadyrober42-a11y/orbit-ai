@@ -3,6 +3,8 @@ import { IANAZone } from "luxon";
 import { draftCalendarCommand } from "@/ai/calendar-command";
 import { draftEmailCommand } from "@/ai/email-command";
 import { planAutomation } from "@/ai/planner";
+import { draftReminderCommand } from "@/ai/reminder-command";
+import { requireTrial } from "@/lib/trial-access";
 import { db } from "@/lib/db";
 import { body, handle, json, rateLimit, requireSession } from "@/lib/http";
 import { getAI } from "@/lib/services";
@@ -15,6 +17,7 @@ const Input = z.object({ message: z.string().min(1).max(2000), conversationId: z
  */
 export const POST = handle(async (req) => {
   const s = await requireSession();
+  await requireTrial(s.userId);
   rateLimit(`assistant:${s.userId}`, 20, 60_000);
   const { message, conversationId, timezone } = await body(req, Input);
 
@@ -25,15 +28,26 @@ export const POST = handle(async (req) => {
 
   await db.aIConversationMessage.create({ data: { conversationId: convo.id, role: "user", content: message } });
 
-  const email = draftEmailCommand(message);
+  const person = /^(?:help me (?:check in with|write a check-in to)) ([^\n@]{1,70})[.!?]?$/i.exec(message.trim())?.[1]?.replace(/[.!?]+$/, "").trim();
+  const email = person
+    ? { to: "", subject: "Checking in", message: `Hi ${person}, I was thinking of you and wanted to see how you’re doing. I’d love to catch up when you have time.` }
+    : draftEmailCommand(message);
   if (email) {
-    const reply = "I drafted the email. Add a subject and review it before sending.";
+    const reply = person ? "Here’s a draft you can personalize. Add their address when you’re ready." : "I drafted the email. Add a subject and review it before sending.";
     await db.aIConversationMessage.create({ data: { conversationId: convo.id, role: "assistant", content: reply } });
     return json({ conversationId: convo.id, kind: "email_draft", email, reply });
   }
 
   const ws = await db.workspace.findUniqueOrThrow({ where: { id: s.workspaceId } });
   const zone = timezone && IANAZone.isValidZone(timezone) ? timezone : ws.timezone;
+  const reminder = draftReminderCommand(message, zone);
+  if (reminder) {
+    const reply = reminder.kind === "draft" ? "I can keep track of that. Review the time and save the reminder." : reminder.reply;
+    await db.aIConversationMessage.create({ data: { conversationId: convo.id, role: "assistant", content: reply } });
+    return json(reminder.kind === "draft"
+      ? { conversationId: convo.id, kind: "reminder_draft", reminder: reminder.draft, reply }
+      : { conversationId: convo.id, kind: "reminder_clarify", choices: reminder.choices, reply });
+  }
   const calendar = draftCalendarCommand(message, zone);
   if (calendar) {
     const reply = calendar.kind === "draft"

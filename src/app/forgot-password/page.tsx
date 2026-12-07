@@ -8,8 +8,27 @@ import { AuthFrame } from "../auth-frame";
 export default function ForgotPassword() {
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("google") === "failed") {
+      setGoogleError("Google couldn’t verify a matching Orbit account. Use the same Google email you registered with.");
+    }
+    setReady(true);
+  }, []);
+
+  async function recoverWithGoogle() {
+    setGoogleError("");
+    setOpeningGoogle(true);
+    try {
+      const { url } = await api<{ url: string }>("/api/auth/google-recovery", { method: "POST", body: {} });
+      window.location.assign(url);
+    } catch (err) {
+      setGoogleError(err instanceof Error ? err.message : "Could not open Google.");
+      setOpeningGoogle(false);
+    }
+  }
   const [sent, setSent] = useState(false);
+  const [googleError, setGoogleError] = useState("");
+  const [openingGoogle, setOpeningGoogle] = useState(false);
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -40,6 +59,13 @@ export default function ForgotPassword() {
           </form>
         </>
       )}
+      <div className="recovery-option">
+        <button className="btn" type="button" disabled={!ready || openingGoogle} onClick={recoverWithGoogle}>
+          {openingGoogle ? "Opening Google…" : "Recover with Google"}
+        </button>
+        <p className="note">Use the same Gmail or Google Workspace address you used for Orbit.</p>
+        {googleError && <p className="error" role="alert">{googleError}</p>}
+      </div>
       <p className="auth-switch"><Link href="/login">Back to sign in</Link></p>
     </AuthFrame>
   );

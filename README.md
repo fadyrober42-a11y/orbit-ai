@@ -109,10 +109,15 @@ tests/         vitest suites (62 tests)
 docs/          ARCHITECTURE (with ER diagram), SECURITY, API, CONNECTORS, STATUS
 ```
 
-### Public beta and account recovery
+### Trial, reminders, and account recovery
 
 The public homepage is at `/`, the workspace starts at `/dashboard`, and the planned
-Orbit Pro subscription is listed at `/pricing`. The pricing page does not accept payments.
+Orbit Pro subscription is listed at `/pricing`. The 30-day trial starts on account
+creation, with an equivalent trial for accounts already registered at rollout.
+The pricing page does not accept payments. In-app reminders appear in the
+workspace while Orbit is open. Google account recovery uses the configured
+Google OAuth client and its existing callback. Google must verify an authoritative
+email that matches the existing Orbit account.
 
 To enable password reset email, verify an Orbit sender domain in Resend, set
 `RESEND_API_KEY` and `RECOVERY_FROM_EMAIL`, and set `APP_URL` to the public HTTPS URL for the

@@ -3,13 +3,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/client";
 import type { CalendarDraft } from "@/ai/calendar-command";
+import { ReminderDraftCard, type ReminderDraft } from "./reminder-draft";
 import { CalendarDraftCard } from "./calendar-draft";
 import type { GmailDraft } from "../integrations/gmail-account";
 import { EmailDraft } from "../integrations/email-draft";
 
 type CalendarChoices = Record<"AM" | "PM", string>;
 
-interface Turn { role: "user" | "assistant"; text: string; email?: GmailDraft; calendar?: CalendarDraft; choices?: CalendarChoices; draft?: { automationId: string; preview: any; warnings: string[]; aiProvider: string } }
+interface Turn { role: "user" | "assistant"; text: string; email?: GmailDraft; reminder?: ReminderDraft; calendar?: CalendarDraft; choices?: CalendarChoices; draft?: { automationId: string; preview: any; warnings: string[]; aiProvider: string } }
 
 export default function Assistant() {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -38,7 +39,7 @@ export default function Assistant() {
       setPendingTime(r.choices);
       setTurns((t) => [...t, r.kind === "draft"
         ? { role: "assistant", text: `I drafted "${r.preview.name}". It is not active yet. Review it below.`, draft: { automationId: r.automationId, preview: r.preview, warnings: r.warnings, aiProvider: r.aiProvider } }
-        : { role: "assistant", text: r.reply, email: r.email, calendar: r.calendar, choices: r.choices }]);
+        : { role: "assistant", text: r.reply, email: r.email, reminder: r.reminder, calendar: r.calendar, choices: r.choices }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally { setBusy(false); }
@@ -46,10 +47,17 @@ export default function Assistant() {
 
   return (
     <>
-      <h1>AI Assistant</h1>
-      <p className="sub">Draft a Gmail message, schedule a Calendar event, or describe an automation. Review each draft before confirming.</p>
+      <header className="orbit-assistant-hero">
+        <p className="orbit-kicker">Your personal assistant</p>
+        <h1>Hi, I’m Orbit.</h1>
+        <p>What’s on your mind? I can keep track of a reminder, help you stay in touch, or make space in your calendar.</p>
+      </header>
       <div className="list" style={{ marginBottom: 16 }}>
-        {turns.length === 0 && <div className="empty">Try ‘Send an email to friend@example.com “Hello”’ or ‘Schedule German study tomorrow at 5 PM.’</div>}
+        {turns.length === 0 && <div className="row orbit-starters" aria-label="Ask Orbit">
+          {["Remind me to check in with Maya tomorrow at 6 PM", "Schedule time to plan my week tomorrow at 10 AM", "Help me check in with Maya"].map((example) => (
+            <button key={example} type="button" className="btn" onClick={() => setInput(example)}>{example}</button>
+          ))}
+        </div>}
         {turns.map((t, i) => (
           <div key={i}>
             <div className="label">{t.role === "user" ? "You" : "Orbit"}</div>
@@ -60,6 +68,7 @@ export default function Assistant() {
               </div>
             )}
             {t.calendar && <CalendarDraftCard draft={t.calendar} />}
+            {t.reminder && <ReminderDraftCard draft={t.reminder} />}
             {t.email && <EmailDraft draft={t.email} />}
             {t.draft && <DraftCard {...t.draft} />}
           </div>
@@ -67,7 +76,7 @@ export default function Assistant() {
       </div>
       {error && <div className="error" role="alert">{error}</div>}
       <form onSubmit={send} className="row" style={{ flexWrap: "nowrap" }}>
-        <input aria-label="Message" placeholder="What should I automate?" value={input} onChange={(e) => setInput(e.target.value)} maxLength={2000} />
+        <input aria-label="Message" placeholder="Ask Orbit to help…" value={input} onChange={(e) => setInput(e.target.value)} maxLength={2000} />
         <button className="btn primary" disabled={busy || !input.trim()} type="submit">{busy ? "Thinking…" : "Send"}</button>
       </form>
     </>

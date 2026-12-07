@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicHeader } from "../public-header";
+import { monthlyPrice, trialDays } from "@/core/trial";
 
 export const metadata: Metadata = { title: "Plans & pricing | Orbit AI" };
 
@@ -10,29 +11,25 @@ export default function Pricing() {
       <PublicHeader />
       <main className="orbit-pricing">
         <header>
-          <h1>Plans &amp; pricing</h1>
-          <p>Use Deadline Rescue in the free beta. Orbit Pro is planned for ongoing client work.</p>
+          <h1>Try Orbit free for {trialDays} days</h1>
+          <p>Your trial starts when you create your account. No card required.</p>
         </header>
         <div className="orbit-plan-grid">
           <section className="card orbit-plan">
-            <h2>Free beta</h2>
+            <h2>{trialDays}-day trial</h2>
             <p className="orbit-price">$0</p>
             <ul>
-              <li>Calculate a client reply cutoff</li>
-              <li>Draft a follow-up in English or Egyptian Arabic</li>
-              <li>Review a Calendar check-in</li>
+              <li>Ask Orbit to plan your day</li>
+              <li>Save reminders and see what’s due in Orbit</li>
+              <li>Draft a message or review a Calendar event</li>
             </ul>
-            <Link className="btn primary orbit-submit" href="/login">Open the free beta</Link>
+            <Link className="btn primary orbit-submit" href="/login?mode=signup">Start free trial</Link>
           </section>
           <section className="card orbit-plan orbit-plan-pro">
-            <div className="row between"><h2>Orbit Pro</h2><span className="badge">Planned</span></div>
-            <p className="orbit-price">$10 <span>USD / month</span></p>
-            <ul>
-              <li>Save multiple client projects</li>
-              <li>Track approvals that are still pending</li>
-              <li>Get alerts when a delay puts delivery at risk</li>
-            </ul>
-            <p className="note">Checkout opens here when Pro is available.</p>
+            <div className="row between"><h2>Orbit Pro</h2><span className="badge">Checkout pending</span></div>
+            <p className="orbit-price">${monthlyPrice} <span>USD / month</span></p>
+            <p>Continue using the assistant, reminders, and connected tools after your trial.</p>
+            <p className="note">You can review your saved reminders when your trial ends. Charges start only after checkout is available and you subscribe.</p>
           </section>
         </div>
       </main>
