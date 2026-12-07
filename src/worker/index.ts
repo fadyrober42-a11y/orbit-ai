@@ -49,7 +49,7 @@ const worker = new Worker<RunJob>(
   QUEUE,
   async (job: Job<RunJob>) => {
     const { workspaceId, automationId, slot } = job.data;
-    const outcome = await runSlot(workspaceId, automationId, new Date(slot));
+    const outcome = await runSlot(workspaceId, automationId, new Date(slot), { scheduled: true });
     if (outcome.status === "FAILED" && outcome.retryable) throw new Error(outcome.error); // triggers BullMQ retry w/ backoff
     return outcome.status;
   },

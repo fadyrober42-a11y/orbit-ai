@@ -21,7 +21,7 @@ const List = z.object({ items: z.array(Event).optional() });
 
 async function calendarHeaders(accountId: string | null, writing = false) {
   const session = await requireSession();
-  if (writing) await requireTrial(session.userId);
+  if (writing) await requireTrial(session.userId, session.workspaceId);
   await requireMailAdmin(session);
   rateLimit(`calendar:${session.workspaceId}`, 30, 60_000);
   if (!accountId) throw new HttpError(400, "Choose a Google Calendar account.");

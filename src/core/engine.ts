@@ -1,6 +1,7 @@
 import type { ConnectorRegistry } from "../connectors/registry";
 import { ConnectorError, type SendEmailInput } from "../connectors/types";
 import type { Action, AutomationDefinition } from "./automation-schema";
+import { isSocialAction } from "./social-actions";
 import { redact } from "./crypto";
 import { evaluateAction, varyFollowUp, type Autonomy } from "./policy";
 import { isWithinAllowedHours } from "./schedule";
@@ -100,6 +101,8 @@ export async function executeRun(input: RunInput, deps: EngineDeps): Promise<Run
       await store.log(runId, { step: stepName, connector: "internal", ok: true, message: "Reminder created" });
       continue;
     }
+
+    if (isSocialAction(action)) throw new Error("Social actions are handled by the scheduled runner.");
 
     const connector = deps.registry.getFor(action.connector, input.sandbox);
 

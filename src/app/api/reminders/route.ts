@@ -18,7 +18,7 @@ export const GET = handle(async () => {
 
 export const POST = handle(async (request) => {
   const session = await requireSession();
-  await requireTrial(session.userId);
+  await requireTrial(session.userId, session.workspaceId);
   rateLimit(`reminders:${session.userId}`, 20, 60_000);
   const { id, title, dueAt } = await body(request, Create);
   const due = new Date(dueAt);

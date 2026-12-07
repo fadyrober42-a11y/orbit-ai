@@ -58,8 +58,7 @@ export function getLiveGmailConnector() {
 
 export function getAI(timezone: string): AIProvider {
   const e = env();
-  if (e.AI_PROVIDER === "anthropic") {
-    if (!e.ANTHROPIC_API_KEY) throw new Error("AI_PROVIDER=anthropic but ANTHROPIC_API_KEY is not set");
+  if (e.AI_PROVIDER === "anthropic" && e.ANTHROPIC_API_KEY) {
     return new AnthropicProvider(e.ANTHROPIC_API_KEY, e.AI_MODEL);
   }
   return new MockAIProvider(timezone);

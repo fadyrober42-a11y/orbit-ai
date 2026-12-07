@@ -124,3 +124,32 @@ To enable password reset email, verify an Orbit sender domain in Resend, set
 same deployment. Use a dedicated verified sender for production. Recovery links
 are single-use and expire within 30 minutes. No database schema update is needed.
 Existing sessions created before this release will require signing in again.
+
+### Cloud scheduling and connected services
+
+Run the existing hosted worker or configure an external minute-level job to call
+`GET /api/jobs/tick` with `Authorization: Bearer <ORBIT_SCHEDULER_SECRET>`. Use a
+secret of at least 32 characters and set `ORBIT_SCHEDULER_ENABLED=true` after the
+job is operational. Sandbox tests do not activate drafts. WhatsApp and Instagram
+accept one reviewed, one-time action per draft. WhatsApp uses approved templates
+without variables and an opted-in recipient. Instagram supports a public image
+URL for a photo post or image story. Enter each workspace’s Meta access token and
+account ID under Integrations. Apple Calendar can subscribe to the private Orbit
+reminder feed or import separate .ics files.
+
+Enable conversational replies with `AI_PROVIDER=anthropic`, an
+`ANTHROPIC_API_KEY` and an available `AI_MODEL`. Built-in reminders and calendar
+commands remain available without a model key.
+
+For billing, configure a Paddle account and approved default checkout page
+(`/pricing`), a $10 USD monthly price without a Paddle trial, the Paddle API key
+and client-side token, and a signed subscription events destination at
+`/api/billing/webhook`. Configure the four Paddle values in the environment.
+Orbit’s separate free trial does not auto-enroll anyone in paid billing.
+Sandbox webhooks do not unlock production Pro access.
+
+Email verification and reset links are sent to the account’s registered email
+after the Resend sender is configured. The signed-in Your data page exports
+workspace reminders and summaries. Postgres stores accounts in `User` and
+`WorkspaceMember`, reminders in `Reminder`, automations in `Automation` and
+`AutomationRun`, and chats in `AIConversation` and `AIConversationMessage`.

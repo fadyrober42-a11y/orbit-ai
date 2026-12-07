@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { Navigation } from "./navigation";
+import { getBilling } from "@/lib/billing";
 import { accountTrial } from "@/core/trial";
 import { Reminders } from "./reminders";
 import { SignOut } from "./signout";
@@ -14,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!user) redirect("/login");
 
   const trial = accountTrial(user.createdAt);
+  const billing = await getBilling(s.workspaceId);
   return (
     <div className="shell">
       <aside className="side">
@@ -26,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
       <main className="main">
         <div className="orbit-workspace-status">
-          <Link href="/pricing">{trial.active ? `${trial.daysLeft} ${trial.daysLeft === 1 ? "day" : "days"} left in your free trial` : "Free trial ended · See plans"}</Link>
+          <Link href="/pricing">{billing.active ? "Orbit Pro · Manage plan" : trial.active ? `${trial.daysLeft} ${trial.daysLeft === 1 ? "day" : "days"} left in your free trial` : "Free trial ended · See plans"}</Link>
           <Reminders compact />
         </div>
         {children}
