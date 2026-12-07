@@ -38,7 +38,7 @@ export default function LoginPage() {
     <AuthFrame>
       <h1 id="auth-heading">{register ? "Create your account" : "Welcome back"}</h1>
       <p className="auth-summary">{register ? "Start with the free Orbit beta." : "Sign in to your Orbit workspace."}</p>
-      <form className="orbit-form" onSubmit={submit}>
+      <form className="orbit-form" method="post" onSubmit={submit}>
         {register && <label>Name<input name="name" autoComplete="name" maxLength={100} required /></label>}
         <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
         <div>

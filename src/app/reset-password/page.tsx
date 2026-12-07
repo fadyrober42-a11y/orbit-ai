@@ -52,7 +52,7 @@ export default function ResetPassword() {
       {saved && <p className="auth-summary" role="status">Sign in with your new password.</p>}
       {ready && !saved && !resetToken.current && <p className="auth-summary">Open the link in your reset email or <Link href="/forgot-password">request a new link</Link>.</p>}
       {ready && resetToken.current && (
-        <form className="orbit-form" onSubmit={submit}>
+        <form className="orbit-form" method="post" onSubmit={submit}>
           <label>New password<input name="password" autoComplete="new-password" type="password" minLength={10} required /></label>
           <label>Confirm new password<input name="confirmPassword" autoComplete="new-password" type="password" minLength={10} required /></label>
           <p className="note">Use at least 10 characters.</p>

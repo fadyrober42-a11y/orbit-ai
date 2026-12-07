@@ -31,7 +31,7 @@ export default function ForgotPassword() {
       {sent ? <p className="auth-summary" role="status">If this email is registered with Orbit, a reset link will arrive shortly. Check your spam folder too.</p> : (
         <>
           <p className="auth-summary">Enter your Orbit email address to request a reset link.</p>
-          <form className="orbit-form" onSubmit={submit}>
+          <form className="orbit-form" method="post" onSubmit={submit}>
             <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
             {error && <p className="error" role="alert">{error}</p>}
             <button className="btn primary orbit-submit" type="submit" disabled={busy}>{busy ? "Requesting…" : "Send reset link"}</button>
