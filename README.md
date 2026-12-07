@@ -153,3 +153,12 @@ after the Resend sender is configured. The signed-in Your data page exports
 workspace reminders and summaries. Postgres stores accounts in `User` and
 `WorkspaceMember`, reminders in `Reminder`, automations in `Automation` and
 `AutomationRun`, and chats in `AIConversation` and `AIConversationMessage`.
+
+### Live AI chat
+
+On Vercel, Orbit uses the deployment OIDC token to authenticate to AI Gateway.
+Local development can set `AI_GATEWAY_API_KEY`. Keep `ANTHROPIC_API_KEY` and
+`AI_PROVIDER=anthropic` if you prefer to configure the existing Anthropic provider
+for signed-in chat. The public `/try` page uses the gateway. Chat usage is capped
+in PostgreSQL at 1,000 requests per calendar month, with smaller daily per-account
+and per-guest limits. The quota log stores hashed identifiers and counts only.

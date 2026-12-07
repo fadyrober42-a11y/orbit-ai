@@ -2,13 +2,14 @@ import { z } from "zod";
 import { IANAZone } from "luxon";
 import { draftCalendarCommand } from "@/ai/calendar-command";
 import { draftEmailCommand } from "@/ai/email-command";
+import { GatewayQuotaError } from "@/lib/gateway-budget";
 import { MockAIProvider } from "@/ai/mock";
 import { planAutomation } from "@/ai/planner";
 import { assistantGuide, conversationReply, isAutomationRequest } from "@/ai/conversation";
 import { draftReminderCommand } from "@/ai/reminder-command";
 import { requireTrial } from "@/lib/trial-access";
 import { db } from "@/lib/db";
-import { body, handle, json, rateLimit, requireSession } from "@/lib/http";
+import { body, handle, HttpError, json, rateLimit, requireSession } from "@/lib/http";
 import { getAI } from "@/lib/services";
 
 const Input = z.object({ message: z.string().min(1).max(2000), conversationId: z.string().optional(), timezone: z.string().max(100).optional() });
@@ -61,7 +62,7 @@ export const POST = handle(async (req) => {
       : json({ conversationId: convo.id, kind: "calendar_clarify", choices: calendar.choices, reply });
   }
 
-  const provider = getAI(zone);
+  const provider = getAI(zone, s.userId);
   if (!isAutomationRequest(message) || /whatsapp|instagram/i.test(message)) {
     const history = await db.aIConversationMessage.findMany({
       where: { conversationId: convo.id, role: { in: ["user", "assistant"] } },
@@ -71,7 +72,10 @@ export const POST = handle(async (req) => {
       .map(({ role, content }) => ({ role: role === "user" ? "user" as const : "assistant" as const, content }));
     const answer = /whatsapp|instagram|apple calendar/i.test(message)
       ? { text: assistantGuide(message), inputTokens: 0, outputTokens: 0, model: "built-in" }
-      : await conversationReply(provider, messages, message).catch(() => ({ text: assistantGuide(message), inputTokens: 0, outputTokens: 0, model: "built-in" }));
+      : await conversationReply(provider, messages, message).catch((error) => {
+        if (error instanceof GatewayQuotaError) throw new HttpError(429, error.message);
+        throw new HttpError(503, "Orbit’s AI provider couldn’t answer just now. Reminders and Calendar commands are still available.");
+      });
     const reply = answer.text.trim() || assistantGuide(message);
     await db.aIConversationMessage.create({ data: { conversationId: convo.id, role: "assistant", content: reply, inputTokens: answer.inputTokens, outputTokens: answer.outputTokens } });
     return json({ conversationId: convo.id, kind: "answer", reply, assistantMode: answer.model === "built-in" ? "built-in" : "AI" });

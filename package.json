@@ -17,6 +17,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.40.0",
     "@prisma/client": "^6.0.0",
+    "@vercel/oidc": "^5.0.2",
     "bcryptjs": "^2.4.3",
     "bullmq": "^5.0.0",
     "ioredis": "^5.4.0",

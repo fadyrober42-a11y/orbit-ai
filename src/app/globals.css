@@ -214,3 +214,8 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @keyframes orbit-drift { from { transform: rotate(-30deg) scaleY(.71); } to { transform: translate(-45px, 22px) rotate(-19deg) scaleY(.71); } }
 @keyframes chat-arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .orbit-chat-turn, .orbit-hero .orbit-art, .orbit-assistant-hero .orbit-art { animation: none; } }
+
+.orbit-try { max-width: 940px; }
+.recovery-primary .btn { min-width: min(100%, 240px); }
+.recovery-primary p { color: var(--muted); }
+@media (max-width: 380px) { .orbit-public-head { padding-inline: 13px; gap: 8px; } .orbit-public-head nav { gap: 10px; font-size: 13px; } }

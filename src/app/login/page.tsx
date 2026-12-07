@@ -66,6 +66,7 @@ export default function LoginPage() {
           {register ? "Sign in" : "Create an account"}
         </button>
       </p>
+        <p className="note">You can <Link href="/try">try Orbit’s AI chat</Link> before signing in.</p>
     </AuthFrame>
   );
 }

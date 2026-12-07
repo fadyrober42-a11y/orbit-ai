@@ -1,3 +1,4 @@
+import { GatewayAIProvider, gatewayToken } from "@/ai/gateway";
 import { AnthropicProvider } from "@/ai/anthropic";
 import { MockAIProvider } from "@/ai/mock";
 import type { AIProvider } from "@/ai/provider";
@@ -56,10 +57,12 @@ export function getLiveGmailConnector() {
   return new GmailConnector(tokenProvider);
 }
 
-export function getAI(timezone: string): AIProvider {
+export function getAI(timezone: string, userId?: string): AIProvider {
   const e = env();
   if (e.AI_PROVIDER === "anthropic" && e.ANTHROPIC_API_KEY) {
     return new AnthropicProvider(e.ANTHROPIC_API_KEY, e.AI_MODEL);
   }
+  const token = gatewayToken();
+  if (token && userId) return new GatewayAIProvider(token, `account:${userId}`);
   return new MockAIProvider(timezone);
 }

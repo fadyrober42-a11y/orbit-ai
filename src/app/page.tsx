@@ -14,7 +14,7 @@ export default function Home() {
             <p>Ask Orbit to remember a task, plan your day, or help you keep in touch with someone.</p>
             <div className="row">
               <Link className="btn primary orbit-submit" href="/login?mode=signup">Start 30-day free trial</Link>
-              <Link className="btn orbit-secondary" href="/pricing">See plans</Link>
+              <Link className="btn orbit-secondary" href="/try">Try the AI chat</Link>
             </div>
           </div>
           <section className="orbit-example orbit-example-chat" aria-labelledby="orbit-example-title">
